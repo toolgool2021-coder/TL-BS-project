@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>TL BS</title>
-    <link rel="stylesheet" href="css/style.css?v=20261128-release21">
+    <link rel="stylesheet" href="css/style.css?v=20261128-release24">
 </head>
 <body>
 <button id="fullscreen-toggle" type="button" aria-label="Полноэкранный режим" aria-pressed="false">⛶</button>
@@ -35,7 +35,7 @@
 
 <div id="hud"><p id="tlbs-error" hidden role="status"></p><canvas id="minimap" width="156" height="114" aria-label="Мини-карта"></canvas>
     <button class="exit-btn" onclick="exitToMenu()">ВЫЙТИ</button>
-    <div class="combat-readout" aria-label="Состояние бойца"><div class="ult-container"><div id="ult-bar"></div></div><div id="ammo-container" class="ammo-wrap"></div><output id="battle-fps" hidden></output></div><button id="tlbs-gadget" hidden type="button" onclick="tlbsUseGadget()" style="pointer-events:auto;position:fixed;right:24px;bottom:155px;background:#38ad63;color:white;border:2px solid #a4ffad;border-radius:50%;min-width:56px;min-height:56px;font-weight:bold;z-index:1000" title="Гаджет (G)" aria-label="Гаджет (G)">✦ 3</button>
+    <div class="combat-readout" aria-label="Состояние бойца"><div class="ult-container"><div id="ult-bar"></div></div><div id="ammo-container" class="ammo-wrap"></div><output id="battle-fps" hidden></output></div><button id="tlbs-gadget" hidden type="button"  style="pointer-events:auto;position:fixed;background:#38ad63;color:white;border:2px solid #a4ffad;border-radius:50%;min-width:56px;min-height:56px;font-weight:bold;z-index:1000" title="Гаджет (G)" aria-label="Гаджет (G)">✦ 3</button>
     <ol id="race-leaders" hidden aria-label="Лидеры гонки"></ol>
     <section id="gem-panel" hidden aria-label="Захват кристаллов">
         <div class="gem-scores"><span>Мы <b id="gem-us">0</b></span><span>Соперники <b id="gem-them">0</b></span></div>
@@ -59,21 +59,21 @@
 <script src="js/audio.js"></script>
 <script src="js/brawlers.js"></script>
 <dialog id="result" oncancel="event.preventDefault()"><h2 id="result-text"></h2><p id="result-total"></p><button class="btn" onclick="this.closest('dialog').close();current=selectedFighter;initGame()">Реванш</button><button class="btn" onclick="this.closest('dialog').close();exitToMenu()">В меню</button></dialog>
-<script src="js/roster.js?v=20261128-release21"></script>
+<script src="js/roster.js?v=20261128-release24"></script>
 <script src="js/skins.js"></script>
 <script src="js/gems.js?v=20261128-release18"></script>
 <script src="js/pitch.js?v=20261128-release21"></script>
 <script src="js/objectives.js?v=20261128-release22"></script>
 <script src="js/bots.js?v=20261128-release6"></script>
 <script src="js/match.js?v=20261128-release22"></script>
-<script src="js/aim.js?v=20261128-release23"></script>
-<script src="js/summons.js?v=20261128-release10"></script>
+<script src="js/aim.js?v=20261128-release24"></script>
+<script src="js/summons.js?v=20261128-release24"></script>
 <script src="js/hammer.js?v=20261128-release23"></script>
 <script src="js/waves.js?v=20261128-release18"></script>
 <script src="js/canvas-state.js"></script>
-<script src="js/game.js?v=20261128-release23"></script>
+<script src="js/game.js?v=20261128-release24"></script>
 <script src="js/combat.js?v=20261128-release23"></script>
-<script src="js/controls.js?v=20261128-release21"></script>
+<script src="js/controls.js?v=20261128-release24"></script>
 <script src="js/lobby.js?v=20261128-release21"></script>
 <script type="module" src="js/main.js?v=20261128-release21"></script>
 </body>

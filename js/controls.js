@@ -1,5 +1,5 @@
 let touchControls=matchMedia('(any-pointer: coarse)').matches;
-function superHome(){return {x:canvas.width-55,y:Math.max(95,canvas.height*.48)}}
+function superHome(){return {x:canvas.width-55,y:canvas.height-110}}
 const savedControlScale=Number(localStorage.getItem('tlbs.controls.scale'));
 window.tlbsControlScale=Number.isFinite(savedControlScale)&&savedControlScale>0?savedControlScale:1;
 window.tlbsSensitivity=Number(localStorage.getItem('tlbs.controls.sensitivity'))||1;
@@ -24,7 +24,7 @@ function resetControls() {
     for(const j of [joyL,joyR,joyU]) { j.active=false; j.id=null; }
 }
 window.addEventListener('blur', resetControls);
-window.addEventListener('touchcancel', resetControls);
+
 window.addEventListener('keydown', e => {
     if(!gameActive) return;
     if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlbsUseGadget();return;}
@@ -86,6 +86,6 @@ function keyboardMovement(){
 
 const fsButton=document.getElementById('fullscreen-toggle');
 fsButton.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else throw Error();}catch{alert('Полноэкранный режим недоступен в этом браузере. Откройте игру в обычном браузере.');}});
-document.addEventListener('fullscreenchange',()=>{fsButton.textContent=document.fullscreenElement?'⛶ Выйти':'⛶';fsButton.setAttribute('aria-pressed',String(!!document.fullscreenElement));});
+document.addEventListener('fullscreenchange',()=>{fsButton.textContent='⛶';fsButton.setAttribute('aria-label',document.fullscreenElement?'Выйти из полноэкранного режима':'Полноэкранный режим');fsButton.setAttribute('aria-pressed',String(!!document.fullscreenElement));});
 function fitGame(){if(!gameActive)return;const w=canvas.clientWidth,h=canvas.clientHeight;if(w>0&&h>0&&(canvas.width!==w||canvas.height!==h)){resetControls();canvas.width=w;canvas.height=h;p.x=Math.max(22,Math.min(tlbsWorld.width-22,p.x));p.y=Math.max(22,Math.min(tlbsWorld.height-22,p.y));tlbsFollowCamera(true);}}
 window.addEventListener('resize',fitGame);document.addEventListener('fullscreenchange',fitGame);

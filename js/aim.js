@@ -46,7 +46,7 @@ function combatShape(superMove){
  if(superMove && current==='Chester')return [landing(220,80),fan(235,.45),ray(12,35,8),ring(120),ring(24)][p.jackpot||0];
  if(superMove&&originalFighters[current]){
    switch(originalFighters[current].super){
-     case 'salvo':return {...ray(18,37,6,.3),count:7};
+     case 'salvo':return {...ray(18,37,6,.3),count:3};
      case 'fortify':return ring(125);
      case 'restore':return landing(190,125);
      case 'well':return landing(255,105);

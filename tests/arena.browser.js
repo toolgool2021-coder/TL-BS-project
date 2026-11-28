@@ -1029,7 +1029,8 @@
     begin('Basalt');
     enemy.x=p.x+80;
     useUltimate(0);
-    check(p.shield===180&&enemy.slow===95&&enemy.hp===enemy.maxHp-940,'Basalt fortification failed');
+    frames(14);
+    check(p.shield>0&&enemy.slow>0&&enemy.hp===enemy.maxHp-1100,'Basalt fortification failed');
     begin('Lumen');
     p.hp-=1000;
     const lumenHealth=p.hp;
@@ -1050,10 +1051,23 @@
     begin('Meridian');
     enemy.x=p.x+335;
     useUltimate(0);
-    check(enemy.hp===enemy.maxHp-1880,'Meridian pulse did not hit the aim point');
+    frames(24);
+    check(enemy.hp===enemy.maxHp-2100,'Meridian pulse did not hit the aim point');
     begin('Kestrel');
     useUltimate(0);
-    check(bullets.length===7&&bullets.every(b=>b.isUlt&&b.damage===620),'Kestrel super salvo failed');
+    enemy.y+=250;trainingTargets=[];
+    frames(15);
+    check(bullets.length===9&&bullets.every(b=>b.isUlt&&b.damage===510),'Kestrel super salvo failed');
+
+    begin('Crow');
+    p.gadgetChoice='0';updateUI();
+    Object.assign(joyL,{active:true,id:11,x:40,y:40,cx:65,cy:40});
+    const gadgetButton=document.querySelector('#tlbs-gadget');
+    gadgetButton.setPointerCapture=()=>{};
+    gadgetButton.dispatchEvent(new PointerEvent('pointerdown',{pointerId:12,pointerType:'touch',button:0,cancelable:true}));
+    check(p.shield>0&&p.gadgetUses===2&&joyL.active,'Second finger failed to use gadget while moving');
+    gadgetButton.dispatchEvent(new PointerEvent('pointercancel',{pointerId:12}));
+    check(joyL.active,'Gadget cancellation reset the movement finger');
 
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {

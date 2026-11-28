@@ -69,7 +69,13 @@ function drawSummon(z,brush=ctx){
 }
 function drawCombatProjectile(b){
  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy||0,b.vx||1));
- if(b.special==='shoe'){
+ if(originalFighters[b.special]){
+   ctx.fillStyle=originalFighters[b.special].color;
+   const r=b.size||5;
+   ctx.beginPath();ctx.moveTo(r+5,0);ctx.lineTo(0,-r);ctx.lineTo(-r-6,0);ctx.lineTo(0,r);
+   ctx.closePath();ctx.fill();
+   ctx.strokeStyle='#fff9';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.stroke();
+ }else if(b.special==='shoe'){
    ctx.fillStyle='#ec9959';ctx.fillRect(-8,-5,8,8);ctx.fillRect(-2,-1,11,5);ctx.fillStyle='#fff1db';ctx.fillRect(-8,4,18,3);
  }else if(b.special==='Bea'){
    ctx.fillStyle=b.charged?'#ffe055':'#eab879';ctx.beginPath();ctx.ellipse(0,0,b.charged?12:7,b.charged?7:4,0,0,7);ctx.fill();
