@@ -46,6 +46,10 @@ function combatShape(superMove){
  if(superMove && current==='Chester')return [landing(220,80),fan(235,.45),ray(12,35,8),ring(120),ring(24)][p.jackpot||0];
  if(superMove&&originalFighters[current]){
    switch(originalFighters[current].super){
+     case 'grid':return landing(340,52);
+     case 'gauntlet':return ray(14,26,9);
+     case 'oven':return ring(155);
+     case 'tonic':return landing(315,95);
      case 'salvo':return {...ray(18,37,6,.3),count:3};
      case 'fortify':return ring(125);
      case 'restore':return landing(190,125);
@@ -116,16 +120,18 @@ function drawAim(angle,superMove){
    ctx.strokeStyle=ctx.fillStyle;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(end.x,end.y);ctx.stroke();
    ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(end.x,end.y,s.radius,0,Math.PI*2);ctx.stroke();
  }else if(s.kind==='jump'||s.kind==='landing'){
-   for(const offset of s.offsets){
+   const grid=superMove&&current==='Meeple';
+   for(const [index,offset] of (grid?[0,0,0]:s.offsets).entries()){
+     const range=grid?110+index*115:s.range;
      const a=angle+offset;
-     const end=s.kind==='jump'&&['Edgar','Piper','Kit','Bonnie'].includes(current)?jumpDestination(a,s.range):destination(a,s.range);
+     const end=s.kind==='jump'&&['Edgar','Piper','Kit','Bonnie'].includes(current)?jumpDestination(a,range):destination(a,range);
      if(s.range){
        ctx.beginPath();ctx.setLineDash([5,6]);ctx.moveTo(p.x,p.y);
        ctx.quadraticCurveTo((p.x+end.x)/2,(p.y+end.y)/2-(s.kind==='jump'?36:16),end.x,end.y);
        ctx.stroke();ctx.setLineDash([]);
      }
      ctx.beginPath();ctx.arc(end.x,end.y,s.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
-     ctx.fillStyle=superMove?'#ffe482':'#fff';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(s.offsets.indexOf(offset)+1),end.x,end.y+5);ctx.fillStyle=superMove?'rgba(255,212,88,.27)':'rgba(255,255,255,.23)';
+     ctx.fillStyle=superMove?'#ffe482':'#fff';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(index+1),end.x,end.y+5);ctx.fillStyle=superMove?'rgba(255,212,88,.27)':'rgba(255,255,255,.23)';
    }
  }else{
    ctx.translate(p.x,p.y);ctx.rotate(angle);ctx.beginPath();

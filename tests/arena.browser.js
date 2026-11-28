@@ -1069,6 +1069,28 @@
     gadgetButton.dispatchEvent(new PointerEvent('pointercancel',{pointerId:12}));
     check(joyL.active,'Gadget cancellation reset the movement finger');
 
+    begin('Meeple');
+    useUltimate(0);
+    check(zones.length===3&&zones[0].life<zones[1].life&&zones[1].life<zones[2].life,'Meeple grid did not stagger');
+    begin('Sam');
+    useUltimate(0);
+    check(bullets[0].returnDamage===1350,'Sam did not launch his returning gauntlet');
+    begin('Pearl');
+    useUltimate(0);
+    check(zones.length===2&&zones[1].r>zones[0].r,'Pearl did not create two expanding pulses');
+    begin('Byron');
+    p.hp-=2200;
+    const beforeTonic=p.hp;
+    useUltimate(Math.PI);
+    p.x=zones[0].x;p.y=zones[0].y;
+    frames(18);
+    check(p.hp===beforeTonic+1800,'Byron tonic did not heal at impact');
+    canvas.width=640;canvas.height=320;touchControls=true;
+    check(arenaZoom()<.5&&arenaView().height>=640,'Mobile arena stayed zoomed in');
+    tlbsFollowCamera(true);drawFrame();
+    touchControls=false;
+    check(arenaZoom()===1,'Desktop zoom changed');
+
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
       begin('Shelly', mode);

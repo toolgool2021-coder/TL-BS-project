@@ -31,6 +31,10 @@ const originalFighters={
     Lumen:{name:'Люмен',color:'#e9c46d',hp:6500,reload:1250,speed:4.2,shot:{speed:13,life:29,spread:0,count:1},damage:880,super:'restore',description:'Попадания лечат Люмена. Ульта ставит лечебное поле для команды.'},
     Vortex:{name:'Вихрь',color:'#ac91fa',hp:6100,reload:1350,speed:4.3,shot:{speed:14,life:28,spread:.20,count:3},damage:395,super:'well',description:'Атака стягивает цели к точке попадания. Ульта создаёт воронку.'},
     Ember:{name:'Искра',color:'#ff775b',hp:5800,reload:1280,speed:4.4,shot:{speed:16,life:30,spread:.15,count:2},damage:550,super:'flare',description:'Снаряды обжигают рядом с точкой попадания. Ульта оставляет горящую область.'},
+    Meeple:{name:'Мипл',color:'#f4a5d0',hp:6100,reload:1460,speed:4.1,shot:{speed:13,life:36,spread:0,count:1},damage:930,super:'grid',description:'Ульта расставляет три клетки, которые взрываются по очереди.'},
+    Sam:{name:'Сэм',color:'#fab477',hp:9900,reload:1060,speed:4.4,shot:{speed:15,life:11,spread:.16,count:2},damage:610,super:'gauntlet',description:'Ульта запускает рукавицу, которая летит обратно и может попасть дважды.'},
+    Pearl:{name:'Перл',color:'#f5d590',hp:8100,reload:1550,speed:3.9,shot:{speed:14,life:29,spread:.29,count:5},damage:280,super:'oven',description:'Ульта после разогрева даёт две волны вокруг Перл.'},
+    Byron:{name:'Байрон',color:'#80d288',hp:5100,reload:1420,speed:4.2,shot:{speed:17,life:38,spread:0,count:1},damage:760,super:'tonic',description:'Обычный выстрел лечит союзника или ранит врага. Ульта лечит и наносит урон в выбранной зоне.'},
     Meridian:{name:'Меридиан',color:'#72dfbf',hp:5650,reload:1530,speed:4.1,shot:{speed:21,life:33,spread:0,count:1},damage:1040,super:'pulse',description:'Луч пробивает врагов. Ульта бьёт по выбранной точке после короткой задержки.'}
 };
 for(const [id,fighter] of Object.entries(originalFighters)){
@@ -42,6 +46,19 @@ function originalSuper(angle){
     const shape=combatShape(true);
     const point=destination(angle,shape.range);
     switch(fighter.super){
+        case 'grid':
+            for(let i=0;i<3;i++)zones.push({...destination(angle,110+i*115),type:'originalPulse',r:52,life:14+i*11,damage:980});
+            break;
+        case 'gauntlet':
+            spawnBullet(angle,14,56,true,9,'griffNote');
+            Object.assign(bullets.at(-1),{turn:31,returnDamage:1350});
+            break;
+        case 'oven':
+            for(const [radius,life] of [[85,12],[155,28]])zones.push({x:p.x,y:p.y,type:'originalPulse',r:radius,life,damage:1080});
+            break;
+        case 'tonic':
+            zones.push({...point,type:'originalPulse',r:95,life:15,damage:1550,alliedHeal:1800});
+            break;
         case 'salvo':
             for(let wave=0;wave<3;wave++){
                 const fire=()=>{
@@ -59,16 +76,16 @@ function originalSuper(angle){
             zones.push({...point,type:'originalPulse',r:shape.radius,life:12,damage:1100,slow:95});
             break;
         case 'restore':
-            zones.push({...point,r:shape.radius,type:'pocoAid',life:120});
+            zones.push({...point,r:shape.radius,type:'lumenBeacon',life:120});
             break;
         case 'well':
-            zones.push({...point,r:shape.radius,type:'gravity',damage:1850,life:50});
+            zones.push({...point,r:shape.radius,type:'gravity',damage:1850,life:50,vortex:true});
             break;
         case 'flare':
-            zones.push({...point,r:shape.radius,type:'fire',damage:510,isUlt:true,life:120});
+            zones.push({...point,r:shape.radius,type:'emberTrack',damage:510,life:120,isUlt:true});
             break;
         case 'pulse':
-            zones.push({...point,type:'originalPulse',r:shape.radius,life:22,damage:2100});
+            zones.push({...point,type:'originalPulse',r:shape.radius,life:22,damage:2100,fracture:true});
             break;
     }
 }
