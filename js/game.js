@@ -547,14 +547,17 @@ function tlbsMiniMap(){
     let frameId = 0, lastFrame = 0, accumulator = 0;
     let priorPlayer=null,renderPlayer=null;
     function playerPose(){
-        return {x:p.x,y:p.y,altitude:p.altitude||0};
+        return {x:p.x,y:p.y,altitude:p.altitude||0,facing:p.facing,phase:p.phase,walk:p.walk};
     }
     function interpolatePlayer(from,to,fraction){
         if(!from||Math.hypot(to.x-from.x,to.y-from.y)>60)return to;
         return {
             x:from.x+(to.x-from.x)*fraction,
             y:from.y+(to.y-from.y)*fraction,
-            altitude:from.altitude+(to.altitude-from.altitude)*fraction
+            altitude:from.altitude+(to.altitude-from.altitude)*fraction,
+            facing:facingAngle(from.facing??-Math.PI/2,to.facing??-Math.PI/2,fraction),
+            phase:(from.phase||0)+((to.phase||0)-(from.phase||0))*fraction,
+            walk:(from.walk||0)+((to.walk||0)-(from.walk||0))*fraction
         };
     }
     let fpsFrames = 0, fpsSince = 0, minimapAt = 0;
@@ -576,6 +579,7 @@ function tlbsMiniMap(){
         clearCombatTimers();
         resetControls();
         cancelAnimationFrame(frameId); lastFrame = 0; accumulator = 0;priorPlayer=null;renderPlayer=null;fpsFrames=0;fpsSince=0;minimapAt=0;
+        p.facing=-Math.PI/2;p.phase=0;p.walk=0;
         p.scale = 1; isUltReady = false;
         for (const j of [joyL, joyR, joyU]) { j.active = false; j.id = null; }
         activePin.timer = enemyPin.timer = 0;
@@ -689,7 +693,7 @@ function tlbsMiniMap(){
             let steps=0;
             while(accumulator>=tickDuration&&steps++<6){
                 priorPlayer=playerPose();
-                tick();
+                tickWithFighterAnimation();
                 accumulator-=tickDuration;
             }
             renderPlayer=interpolatePlayer(priorPlayer,playerPose(),Math.min(1,accumulator/tickDuration));
@@ -716,6 +720,15 @@ function tlbsMiniMap(){
         shot.vx=(p.x-shot.x)/distance*speed;
         shot.vy=(p.y-shot.y)/distance*speed;
         return false;
+    }
+
+    function tickWithFighterAnimation(){
+        const others=(arena?.actors||[enemy]).filter(actor=>actor!==p);
+        const previous=others.map(actor=>({x:actor.x,y:actor.y}));
+        const playerBefore=playerPose();
+        tick();
+        animateFighter(p,playerBefore);
+        others.forEach((actor,i)=>animateFighter(actor,previous[i]));
     }
 
     function tick() {
@@ -1128,7 +1141,8 @@ function tlbsMiniMap(){
         }
         if(match.mode!=='gems' && !enemy.out && inPlane(enemy)&&inViewport(enemy.x,enemy.y,100)){
         const botName=match.mode==='duel'?botTrio[Math.min(match.kills,2)]:enemy.fighter;
-        ctx.fillStyle=BRAWLERS[botName]?.color||'#d65a65'; ctx.beginPath(); ctx.arc(enemy.x, enemy.y, 30, 0, 7); ctx.fill();
+        if(botName&&!arena)drawFighterBody(ctx,enemy.x,enemy.y-(enemy.altitude||0),22,botName,0,enemy);
+        else if(!arena){ctx.fillStyle='#d65a65';ctx.beginPath();ctx.arc(enemy.x,enemy.y,30,0,7);ctx.fill();}
         
         if(match.mode!=='duel'){ctx.save();ctx.textAlign='center';ctx.font='bold 13px sans-serif';ctx.fillStyle='white';ctx.fillText(botName?fighterNames[botName]||botName:match.mode==='training'?'Тренировочный бот':'Бот',enemy.x,enemy.y-58);ctx.restore();}
         }
@@ -1164,7 +1178,7 @@ function tlbsMiniMap(){
         }
         if(p.shield > 0) { ctx.strokeStyle = "#4caf50"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0,0,30,0,7); ctx.stroke(); }
         if(p.boostTimer > 0) { ctx.shadowBlur = 15; ctx.shadowColor = "yellow"; ctx.strokeStyle = "yellow"; ctx.strokeRect(-22,-22,44,44); }
-        drawFighterBody(ctx,0,0,22,current,selectedFighterSkin(current));
+        drawFighterBody(ctx,0,0,22,current,selectedFighterSkin(current),localPose);
         ctx.restore();
         ctx.save(); ctx.font="bold 14px Arial"; ctx.textAlign="center"; ctx.lineWidth=3; ctx.strokeStyle="#17202a"; ctx.fillStyle="white";
         const label=window.playerNickname || "Player"; if(match.mode!=='gems'){ctx.strokeText(label,localPose.x,localPose.y-78); ctx.fillText(label,localPose.x,localPose.y-78);} ctx.restore();

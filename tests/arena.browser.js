@@ -1152,6 +1152,32 @@
     const previous={x:500,y:500,altitude:0},after={x:500,y:496,altitude:0};
     const vertical=[.25,.5,.75].map(fraction=>interpolatePlayer(previous,after,fraction).y);
     check(vertical.join(',')==='499,498,497','Vertical movement skipped render positions');
+    Object.assign(joyL,{active:true,x:40,y:60,cx:82,cy:60});
+    frames(8);
+    check(p.x>500&&p.walk>.8&&p.phase>0&&Math.abs(p.facing)<.2,'Skin did not turn and step toward joystick movement');
+    const right=p.facing;
+    joyL.cx=40;joyL.cy=18;
+    frames(1);
+    check(p.facing<right&&p.facing>-.95,'Skin snapped instead of following a turn');
+    frames(10);
+    check(Math.abs(p.facing+Math.PI/2)<.15,'Skin did not face upward after turning');
+    joyL.active=false;
+    frames(9);
+    check(p.walk===0&&Math.abs(p.facing+Math.PI/2)<.15,'Idle pose lost its direction or kept walking');
+    check(Math.abs(facingAngle(Math.PI-.05,-Math.PI+.05,.5)-Math.PI)<1e-8,'Facing turned the long way at the angle boundary');
+    const skinCanvas=document.createElement('canvas');
+    skinCanvas.width=skinCanvas.height=100;
+    const skinBrush=skinCanvas.getContext('2d');
+    const skinFrame=(fighter,skin,facing)=>{
+      skinBrush.clearRect(0,0,100,100);
+      drawFighterBody(skinBrush,50,50,32,fighter,skin,{facing});
+      check(skinBrush.getTransform().isIdentity,'Skin render leaked its transform');
+      return skinCanvas.toDataURL();
+    };
+    const samRight=skinFrame('Sam',2,0);
+    check(samRight!==skinFrame('Sam',2,Math.PI/2),'Skin pixels did not change with facing');
+    check(samRight!==skinFrame('Sam',0,0),'Signature skin rendered like the classic skin');
+    check(samRight!==skinFrame('Meeple',2,0),'Different fighters rendered the same skin');
     const respawn={x:500,y:300,altitude:0};
     check(interpolatePlayer(previous,respawn,.5)===respawn,'Respawn interpolated across the map');
 

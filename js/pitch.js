@@ -47,9 +47,10 @@ function paintPitch(){
 function paintTeamHUD(){
  if(!arena || realm)return;
  ctx.save();ctx.textAlign='center';ctx.font='bold 13px sans-serif';
- for(const a of arena.actors.filter(a=>a!==p && !a.out && inPlane(a))){
-   ctx.fillStyle=BRAWLERS[a.fighter].color;ctx.strokeStyle=a.team===0?'#a0edff':'#ff9292';ctx.lineWidth=3;
-   ctx.beginPath();ctx.arc(a.x,a.y,19,0,7);ctx.fill();ctx.stroke();
+ for(const a of arena.actors.filter(a=>a!==p && !a.out && inPlane(a) && inViewport(a.x,a.y,100))){
+   ctx.strokeStyle=a.team===0?'#a0edff':'#ff9292';ctx.lineWidth=2;
+   ctx.beginPath();ctx.ellipse(a.x,a.y+12,22,13,0,0,Math.PI*2);ctx.stroke();
+   drawFighterBody(ctx,a.x,a.y-(a.altitude||0),20,a.fighter,0,a);
    if(match.mode!=='gems'){ctx.fillStyle='white';ctx.fillText(fighterNames[a.fighter],a.x,a.y+34);}
  }
  if(match.mode==='knockout'){

@@ -184,9 +184,6 @@ function drawObjective(){
  if(!arena || realm)return;
  const A=arena,cx=tlbsWorld.width/2,cy=tlbsWorld.height/2;
  ctx.save();ctx.font='bold 14px sans-serif';ctx.textAlign='center';
- for(const a of A.actors.filter(a=>a.team===0 && a!==p && !a.out)){
-   ctx.fillStyle='#4fcbed';ctx.beginPath();ctx.arc(a.x,a.y,20,0,7);ctx.fill();
- }
  let score=A.score.join(' : ');
  if(match.mode==='ball'){
  }else if(match.mode==='zone'||match.mode==='solo'||match.mode==='duo'){
