@@ -18,7 +18,7 @@ const arenaLoadouts={
   ['Восстанавливает один заряд атаки.','Следующий луч наносит дополнительно 360 урона.'],
   ['Ульта поражает более широкую область.','Ульта срабатывает на 10 кадров раньше.']],
  Meeple:[['Стены на поле','Задержка хода'],['Точный бросок','Большие клетки'],
-  ['Ставит две стенки перед собой на три секунды.','Следующий самонаводящийся снаряд замедляет цель.'],
+  ['Заряжает следующую атаку. Бросок через укрытие создаёт квадрат стен на три секунды.','Следующий самонаводящийся снаряд замедляет цель.'],
   ['Доводка выстрела ограничена 18° вместо 12°.','Клетки ульты покрывают большую область.']],
  Sam:[['Разминка','Поднять перчатки'],['Обратный удар','Тяжёлая рукавица'],
   ['Ускоряет Сэма на две секунды.','Возвращает рукавицу раньше и восстанавливает 500 здоровья.'],
@@ -35,19 +35,26 @@ function arenaPassive(fighter,choice){
  return current===fighter&&p.passiveChoice===String(choice);
 }
 
-function meepleWallPlan(angle){
- const point=destination(angle,100);
- const vertical=Math.abs(Math.cos(angle))>=Math.abs(Math.sin(angle));
- return [-44,44].map(side=>({
-    x:point.x+(vertical?0:side)-(vertical?10:32),
-    y:point.y+(vertical?side:0)-(vertical?32:10),
-    w:vertical?20:64,h:vertical?64:20,temporary:180
- }));
+function meepleWallCenter(point){
+ const edge=72;
+ return {
+    x:Math.max(edge,Math.min(tlbsWorld.width-edge,point.x)),
+    y:Math.max(edge,Math.min(tlbsWorld.height-edge,point.y))
+ };
 }
-function temporaryMeepleWalls(angle){
+function meepleWallPlan(point){
+ const {x,y}=meepleWallCenter(point);
+ return [
+    {x:x-72,y:y-72,w:144,h:18},
+    {x:x-72,y:y+54,w:144,h:18},
+    {x:x-72,y:y-54,w:18,h:108},
+    {x:x+54,y:y-54,w:18,h:108}
+ ].map(wall=>({...wall,temporary:180}));
+}
+function temporaryMeepleWalls(point){
  const walls=arena?.walls||tlbsMapWalls;
  const actors=arena?.actors||[p,...combatTargets()];
- const valid=meepleWallPlan(angle).filter(w=>w.x>=0&&w.y>=0&&w.x+w.w<=tlbsWorld.width&&w.y+w.h<=tlbsWorld.height
+ const valid=meepleWallPlan(point).filter(w=>w.x>=0&&w.y>=0&&w.x+w.w<=tlbsWorld.width&&w.y+w.h<=tlbsWorld.height
    &&!walls.some(a=>w.x<a.x+a.w&&w.x+w.w>a.x&&w.y<a.y+a.h&&w.y+w.h>a.y)
    &&!actors.some(a=>!a.out&&a.x>w.x-20&&a.x<w.x+w.w+20&&a.y>w.y-20&&a.y<w.y+w.h+20)
    &&(!arena?.ball||!(arena.ball.x>w.x-8&&arena.ball.x<w.x+w.w+8&&arena.ball.y>w.y-8&&arena.ball.y<w.y+w.h+8)));
@@ -95,7 +102,11 @@ function arenaGadget(second,angle){
       if(second)return armed();
       if(ammo>=BRAWLERS.Meridian.maxAmmo)return false;
       ammo=Math.min(BRAWLERS.Meridian.maxAmmo,ammo+1);return true;
-    case 'Meeple':return second?armed():temporaryMeepleWalls(angle);
+    case 'Meeple':
+      if(second)return armed();
+      if(p.meepleWallArmed)return false;
+      p.meepleWallArmed=true;
+      return true;
     case 'Sam':
       if(second){
          const gauntlet=bullets.find(b=>b.returnDamage&&!b.returning);
@@ -115,7 +126,7 @@ function steerMeepleShot(shot){
  if(remaining<=0)return;
  const heading=Math.atan2(shot.vy,shot.vx);
  const difference=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
- let best=null,bestDistance=155;
+ let best=null,bestDistance=205;
  for(const target of combatTargets()){
     if(target.safe||target.spawnShield||target.altitude)continue;
     const distance=dist(shot,target);
@@ -125,10 +136,11 @@ function steerMeepleShot(shot){
     best=angle;bestDistance=distance;
  }
  if(best===null)return;
- const maxTurn=Math.min(remaining,.038);
+ const maxTurn=Math.min(remaining,.055);
  const turn=Math.max(-maxTurn,Math.min(maxTurn,difference(best,heading)));
  const speed=Math.hypot(shot.vx,shot.vy);
  shot.meepleBudget-=Math.abs(turn);
+ if(Math.abs(turn)>.002)shot.meepleGlow=8;
  shot.vx=Math.cos(heading+turn)*speed;
  shot.vy=Math.sin(heading+turn)*speed;
 }

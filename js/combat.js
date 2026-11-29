@@ -251,6 +251,10 @@ function clearCombatTimers() {
         for(let i=throws.length-1;i>=0;i--) {
             const t=throws[i];
             if(++t.age<30) continue;
+            if(t.type==='meepleWalls'){
+                temporaryMeepleWalls({x:t.tx,y:t.ty});
+                throws.splice(i,1);continue;
+            }
             if(t.type==='boMine') {
                 zones.push({x:t.tx,y:t.ty,r:t.trapRadius,type:'boMine',arm:t.quickTrap?15:30,fuse:0,life:Infinity});
                 throws.splice(i,1);continue;

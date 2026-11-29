@@ -26,7 +26,7 @@ const superAimData={
  Buzz:ray(14,23,8),Chester:landing(220,80),Cordelius:ray(14,40,10),Kit:kitJump
 };
 function variableAim(superMove){
- return ['Dynamike','Barley'].includes(current)||(!superMove&&current==='Tick')
+ return ['Dynamike','Barley'].includes(current)||(!superMove&&(current==='Tick'||(current==='Meeple'&&p.meepleWallArmed)))
    ||(superMove&&['Kit','Edgar','Piper'].includes(current));
 }
 function combatShape(superMove){
@@ -39,7 +39,7 @@ function combatShape(superMove){
  if(variableAim(superMove)){
    const j=superMove?joyU:joyR;
    const stick=Number.isFinite(window.tlbsAttackPower)?window.tlbsAttackPower:j.active?Math.hypot(j.cx-j.x,j.cy-j.y)*window.tlbsSensitivity:aimPoint?Math.hypot(aimPoint.x,aimPoint.y)*window.tlbsSensitivity:60;
-   const shape=current==='Kit'?kitJump:superMove?superAimData[current]:basicAim[current];
+   const shape=current==='Meeple'?{...landing(350,72),walls:true}:current==='Kit'?kitJump:superMove?superAimData[current]:basicAim[current];
    const offsets=current==='Tick'&&p.tickSpread?[-.38,-.19,0,.19,.38]:shape.offsets;
    return {...shape,offsets,range:shape.range*Math.min(1,stick/42)};
  }
@@ -126,11 +126,18 @@ function drawAim(angle,superMove){
    for(const [index,offset] of (grid?[0,0,0]:s.offsets).entries()){
      const range=grid?110+index*115:s.range;
      const a=angle+offset;
-     const end=s.kind==='jump'&&['Edgar','Piper','Kit','Bonnie'].includes(current)?jumpDestination(a,range):destination(a,range);
+     let end=s.kind==='jump'&&['Edgar','Piper','Kit','Bonnie'].includes(current)?jumpDestination(a,range):destination(a,range);
+     if(s.walls)end=meepleWallCenter(end);
      if(s.range){
        ctx.beginPath();ctx.setLineDash([5,6]);ctx.moveTo(p.x,p.y);
        ctx.quadraticCurveTo((p.x+end.x)/2,(p.y+end.y)/2-(s.kind==='jump'?36:16),end.x,end.y);
        ctx.stroke();ctx.setLineDash([]);
+     }
+     if(s.walls){
+       for(const wall of meepleWallPlan(end)){
+         ctx.fillRect(wall.x,wall.y,wall.w,wall.h);ctx.strokeRect(wall.x,wall.y,wall.w,wall.h);
+       }
+       continue;
      }
      ctx.beginPath();ctx.arc(end.x,end.y,s.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
      ctx.fillStyle=superMove?'#ffe482':'#fff';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(index+1),end.x,end.y+5);ctx.fillStyle=superMove?'rgba(255,212,88,.27)':'rgba(255,255,255,.23)';

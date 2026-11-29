@@ -1102,11 +1102,20 @@
     p.passiveChoice='0';
     attack(0,false);
     frames(6);
-    check(bullets.some(b=>b.special==='Meeple'&&b.vy>1),'Meeple shot did not steer toward the target');
+    check(bullets.some(b=>b.special==='Meeple'&&b.vy>1&&b.meepleGlow>0&&b.meepleTrail.length>1),'Meeple shot did not visibly steer toward the target');
     begin('Meeple');
     tlbsUseGadget(0);
+    check(p.meepleWallArmed&&!tlbsMapWalls.some(w=>w.temporary),'Meeple gadget placed walls before firing');
+    check(variableAim(false)&&combatShape(false).walls,'Meeple gadget did not switch to the wall landing preview');
+    const baseX=p.x;
+    attack(0,false,42);
+    check(!p.meepleWallArmed&&throws[0]?.tx===baseX+350,'Meeple charged shot did not use the aimed landing point');
+    frames(12);
+    check(!tlbsMapWalls.some(w=>w.temporary),'Meeple walls appeared before the shot landed');
+    frames(21);
     const temporary=tlbsMapWalls.filter(w=>w.temporary);
-    check(temporary.length===2&&insideCover(temporary[0].x+5,temporary[0].y+5),'Meeple walls did not block movement');
+    check(temporary.length===4&&insideCover(temporary[0].x+5,temporary[0].y+5),'Meeple square walls did not block movement');
+    check(!insideCover(baseX+350,p.y),'Meeple square blocked its own interior');
     frames(183);
     check(!tlbsMapWalls.some(w=>w.temporary),'Meeple walls did not expire');
     for(const fighter of Object.keys(BRAWLERS)){

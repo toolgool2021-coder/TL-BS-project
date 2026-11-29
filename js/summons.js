@@ -68,6 +68,12 @@ function drawSummon(z,brush=ctx){
  brush.fillStyle='#243345';brush.fillRect(-23,-28,46,4);brush.fillStyle='#8ce5bd';brush.fillRect(-23,-28,46*z.hp/z.maxHp,4);brush.restore();return true;
 }
 function drawCombatProjectile(b){
+ if(b.meepleTrail?.length){
+   ctx.save();ctx.strokeStyle=b.meepleGlow>0?'#ffe7fa':'#e8a4d1';ctx.lineWidth=b.meepleGlow>0?5:2;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(b.meepleTrail[0].x,b.meepleTrail[0].y);
+   for(const point of b.meepleTrail)ctx.lineTo(point.x,point.y);
+   ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();
+ }
  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy||0,b.vx||1));
  if(originalFighters[b.special]){
    ctx.fillStyle=ctx.strokeStyle=originalFighters[b.special].color;
