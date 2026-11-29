@@ -1,20 +1,73 @@
 import {writeMatchField} from './online.js?v=20261128-release20';
 const spectator=document.querySelector('#guest-game'), surface=document.querySelector('#guest-canvas');
-let host=null, guest=null, latest=null, lastSent=0, pointer=null, command=null;
+let host=null, guest=null, latest=null, lastSent=0, command=null;
 let guestSequence=0, hostSequence=0, frameSequence=0;
 const sharedModes=new Set(['ball','knockout','zone','gems','heist','solo','duo','arms']);
 const commands=new Map(), sequences=new Map();
 let guestUid=null, declined=null;
 let previous=null, receivedAt=0, paintFrame=0;
-const snapshotInterval=120;
+const snapshotInterval=65;
 const reconnectGrace=12000;
-let guestView=null, hostingStarted=false;
+let hostingStarted=false, guestAimOrigin=null;
+const guestKeys=new Set(), guestSticks=new Map();
+let prediction=null, lastPaint=0, lastInput=-Infinity, lastMovement='', pendingShot=null, inputTimer=0;
+const inputInterval=50;
+function movementVector(x,y){
+ const length=Math.max(1,Math.hypot(x,y));
+ return {x:x/length,y:y/length};
+}
+function guestMovement(){
+ const stick=guestSticks.get('move');
+ if(stick)return movementVector(stick.dx*.035,stick.dy*.035);
+ return movementVector(Number(guestKeys.has(bindings.right))-Number(guestKeys.has(bindings.left)),
+   Number(guestKeys.has(bindings.down))-Number(guestKeys.has(bindings.up)));
+}
+function localActor(){return latest?.actors[latest.ids?.indexOf(guestUid)??1];}
+function guestActive(){return spectator.open&&guest&&!missingHost&&!latest?.result&&!(latest?.startAt>Date.now())&&!localActor()?.out;}
+function flushGuestInput(){
+ if(!guestActive()||!localActor())return;
+ const now=performance.now(), vector=guestMovement();
+ const dx=Number(vector.x.toFixed(2)),dy=Number(vector.y.toFixed(2)),key=dx+','+dy;
+ if(!pendingShot&&key===lastMovement&&(!(dx||dy)||now-lastInput<150))return;
+ if(now-lastInput<inputInterval){
+   if(!inputTimer)inputTimer=setTimeout(()=>{inputTimer=0;flushGuestInput();},inputInterval-(now-lastInput));
+   return;
+ }
+ lastInput=now;lastMovement=key;
+ const actor=localActor();
+ send('matchInput',{id:guest,stamp:Math.round(now),x:actor.x,y:actor.y,dx,dy,seq:pendingShot===null?guestSequence:++guestSequence,angle:pendingShot});
+ pendingShot=null;
+}
+function resetGuestInput(){
+ guestKeys.clear();guestSticks.clear();pendingShot=null;
+ clearTimeout(inputTimer);inputTimer=0;lastMovement='';lastInput=-Infinity;
+ flushGuestInput();
+}
+function predictGuest(actor,state,dt){
+ if(!actor||actor.out){prediction=null;return actor;}
+ const worldWidth=state.worldWidth||1200, worldHeight=worldWidth/state.aspect;
+ if(!prediction||Math.hypot(prediction.x-actor.x,prediction.y-actor.y)>.12){
+   prediction={x:actor.x,y:actor.y};return prediction;
+ }
+ const v=guestActive()&&!actor.stun?guestMovement():{x:0,y:0};
+ const speed=BRAWLERS[actor.fighter].speed*(actor.slow?.5:1)*dt*60;
+ const blend=1-Math.exp(-dt*(v.x||v.y?5:13));
+ const blocked=(x,y)=>state.walls.some(r=>x>r.x-16/worldWidth&&x<r.x+r.w+16/worldWidth&&y>r.y-16/worldHeight&&y<r.y+r.h+16/worldHeight);
+ const x=prediction.x+(actor.x-prediction.x)*blend+v.x*speed/worldWidth;
+ const y=prediction.y+(actor.y-prediction.y)*blend+v.y*speed/worldHeight;
+ if(!blocked(x,prediction.y))prediction.x=Math.max(.01,Math.min(.99,x));
+ if(!blocked(prediction.x,y))prediction.y=Math.max(.01,Math.min(.99,y));
+ if(Math.hypot(prediction.x-actor.x,prediction.y-actor.y)>.045){
+   prediction.x=actor.x+(prediction.x-actor.x)*.85;prediction.y=actor.y+(prediction.y-actor.y)*.85;
+ }
+ return prediction;
+}
 let missingHost=0;
 function clearReconnectTimers(){
  clearTimeout(missingHost);missingHost=0;
 }
 function stopGuestPaint(){
- cancelAnimationFrame(paintFrame);paintFrame=0;previous=null;
+ cancelAnimationFrame(paintFrame);paintFrame=0;previous=null;prediction=null;lastPaint=0;resetGuestInput();
 }
 function decode(raw){try{return JSON.parse(raw)}catch{return null}}
 function validFrame(s){
@@ -60,7 +113,11 @@ export function updateSharedGame(players,uid){
      if(!players[id])commands.delete(id);
      if(next?.id===host.id&&Number.isFinite(next.x)&&Number.isFinite(next.y)){
        const prev=commands.get(id);
-       if(!prev||next.seq>=prev.seq)commands.set(id,next);
+       if(!prev||next.seq>=prev.seq){
+         if(prev?.dx!==next.dx||prev?.dy!==next.dy||prev?.seq!==next.seq||prev?.stamp!==next.stamp){
+           commands.set(id,{...next,received:performance.now()});
+         }
+       }
      }
    }
  }else if(host){
@@ -95,7 +152,13 @@ window.stepRoomBot=a=>{
  if(!input || input.id!==host?.id)return;
  const x=Math.max(0,Math.min(1,input.x))*tlbsWorld.width,y=Math.max(0,Math.min(1,input.y))*tlbsWorld.height;
  const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy),step=Math.min(d,BRAWLERS[a.fighter].speed);
- if(d>2)moveOnPitch(a,dx/d*step,dy/d*step);
+ if(Number.isFinite(input.dx)&&Number.isFinite(input.dy)){
+   if(performance.now()-input.received<450){
+     const v=movementVector(input.dx,input.dy);
+     const speed=BRAWLERS[a.fighter].speed*(a.slow>0?.5:1);
+     moveOnPitch(a,v.x*speed,v.y*speed);
+   }
+ }else if(d>2)moveOnPitch(a,dx/d*step,dy/d*step);
  if(Number.isSafeInteger(input.seq)&&input.seq>(id?(sequences.get(id)||0):hostSequence) && Number.isFinite(input.angle)){
    if(id)sequences.set(id,input.seq);else hostSequence=input.seq;
    if(!kickBall(a,input.angle) && arena.age>=(a.nextShot||0)){
@@ -135,10 +198,13 @@ function animateGuest(now){
  paintFrame=0;
  if(!latest||!spectator.open)return;
  const progress=previous?Math.min(1,Math.max(0,(now-receivedAt)/snapshotInterval)):1;
- paintGuest(progress);
- if(progress<1)paintFrame=requestAnimationFrame(animateGuest);
+ const dt=lastPaint?Math.min(.04,(now-lastPaint)/1000):0;
+ lastPaint=now;
+ flushGuestInput();
+ paintGuest(progress,dt);
+ paintFrame=requestAnimationFrame(animateGuest);
 }
-function paintGuest(progress){
+function paintGuest(progress,dt){
  const s=latest;if(!s)return;
  const mySlot=s.ids?.indexOf(guestUid)??1;
  const css=surface.getBoundingClientRect();
@@ -147,12 +213,12 @@ function paintGuest(progress){
  if(surface.height!==height)surface.height=height;
  const g=surface.getContext('2d'),me=s.actors[mySlot];
  const w=Math.max(width*1.5,height*s.aspect),h=w/Math.max(.35,Math.min(3,s.aspect));
- const oldMe=previous?.actors[mySlot];
- const follow=(key)=>oldMe&&!me?.out&&!oldMe.out&&Math.hypot(me.x-oldMe.x,me.y-oldMe.y)<.16?
-    oldMe[key]+(me[key]-oldMe[key])*progress:me?.[key]??.5;
+ const local=predictGuest(me,s,dt);
+ const follow=key=>local?.[key]??.5;
  const left=Math.max(0,Math.min(w-width,follow('x')*w-width/2));
  const top=Math.max(0,Math.min(h-height,follow('y')*h-height/2));
- guestView={left,top,w,h};
+ guestAimOrigin={x:css.left+(follow('x')*w-left)*css.width/width,y:css.top+(follow('y')*h-top)*css.height/height};
+
  g.fillStyle='#2b7545';g.fillRect(0,0,width,height);
  g.save();g.translate(-left,-top);
  if(s.mode==='ball'){g.fillStyle='#f0bc73';g.fillRect(w*.41,0,w*.18,9);g.fillRect(w*.41,h-9,w*.18,9);}
@@ -185,8 +251,8 @@ function paintGuest(progress){
    if(a.out)return;
    const old=previous?.actors[i];
    const interpolate=old&&!old.out&&Math.hypot(a.x-old.x,a.y-old.y)<.16;
-   const x=(interpolate?old.x+(a.x-old.x)*progress:a.x)*w;
-   const y=(interpolate?old.y+(a.y-old.y)*progress:a.y)*h;
+   const x=(i===mySlot&&local?local.x:interpolate?old.x+(a.x-old.x)*progress:a.x)*w;
+   const y=(i===mySlot&&local?local.y:interpolate?old.y+(a.y-old.y)*progress:a.y)*h;
    const facing=Number.isFinite(a.facing)?a.facing:-Math.PI/2;
    const pose={
      facing:interpolate&&Number.isFinite(old.facing)?facingAngle(old.facing,facing,progress):facing,
@@ -210,6 +276,15 @@ function paintGuest(progress){
  }
  if(s.mode==='ball'){const a=s.actors[s.carrier]||s.ball;g.fillStyle='white';g.beginPath();g.arc(a.x*w+8,a.y*h,8,0,7);g.fill();}
  g.restore();
+ for(const [name,button] of Object.entries(guestButtons)){
+   if(!button)continue;
+   const pos=controlHome(name,css.width,css.height,'touch'),size=56*controlSize(name,'touch');
+   const stick=guestSticks.get(name);
+   button.style.left=pos.x+'px';button.style.top=pos.y+'px';
+   button.style.width=button.style.height=size+'px';
+   button.style.setProperty('--stick-x',(stick?Math.max(-18,Math.min(18,stick.dx)):0)+'px');
+   button.style.setProperty('--stick-y',(stick?Math.max(-18,Math.min(18,stick.dy)):0)+'px');
+ }
  const remaining=s.startAt-Date.now();
  document.querySelector('#guest-score').textContent=s.result || (remaining>0?'Старт через '+Math.ceil(remaining/1000):
    (objectives[s.mode]?.[0]||'Гонка вооружений')+' · '+(mySlot%2?s.score.slice().reverse():s.score).join(' : '));
@@ -220,16 +295,48 @@ function paintGuest(progress){
    leaders.replaceChildren(...rows.map(row=>Object.assign(document.createElement('li'),{textContent:String(row).slice(0,64)})));
  }
 }
-surface.onpointerdown=e=>{pointer={x:e.clientX,y:e.clientY,id:e.pointerId};surface.setPointerCapture(e.pointerId);};
-surface.onpointercancel=()=>pointer=null;
-surface.onpointerup=e=>{
- if(!guest || missingHost || !pointer || pointer.id!==e.pointerId || latest.result||latest.startAt>Date.now())return;
- const box=surface.getBoundingClientRect(),dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;pointer=null;
- const shot=Math.hypot(dx,dy)>10,me=latest.actors[latest.ids?.indexOf(guestUid)??1];
- if(!me||me.out||!guestView)return;
- const {left,top,w,h}=guestView;
- send('matchInput',{id:guest,x:shot?me.x:(left+(e.clientX-box.left)/box.width*surface.width)/w,y:shot?me.y:(top+(e.clientY-box.top)/box.height*surface.height)/h,
- seq:shot?++guestSequence:guestSequence,angle:shot?Math.atan2(dy/box.height*surface.height,dx/box.width*surface.width):null});
+const guestButtons=Object.fromEntries(['move','attack'].map(name=>[name,document.querySelector('#guest-'+name)]));
+function shotAt(angle){
+ if(!guestActive())return;
+ pendingShot=angle;
+ flushGuestInput();
+}
+for(const [name,button] of Object.entries(guestButtons)){
+ if(!button)continue;
+ button.onpointerdown=e=>{
+   if(!guestActive()||guestSticks.has(name))return;
+   e.preventDefault();button.setPointerCapture(e.pointerId);
+   guestSticks.set(name,{id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0});
+ };
+ button.onpointermove=e=>{
+   const stick=guestSticks.get(name);
+   if(stick?.id!==e.pointerId)return;
+   stick.dx=e.clientX-stick.x;stick.dy=e.clientY-stick.y;
+   flushGuestInput();
+ };
+ const release=e=>{
+   const stick=guestSticks.get(name);
+   if(stick?.id!==e.pointerId)return;
+   guestSticks.delete(name);
+   if(name==='attack'&&e.type==='pointerup'){
+     const dx=e.clientX-stick.x,dy=e.clientY-stick.y;
+     shotAt(Math.hypot(dx,dy)>6?Math.atan2(dy,dx):localActor()?.facing??-Math.PI/2);
+   }
+   flushGuestInput();
+ };
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,release);
+}
+surface.onpointerdown=e=>{
+ if(!guestActive()||e.pointerType!=='mouse'||e.button!==0)return;
+ if(guestAimOrigin)shotAt(Math.atan2(e.clientY-guestAimOrigin.y,e.clientX-guestAimOrigin.x));
 };
+if(typeof window.addEventListener==='function'){
+ window.addEventListener('keydown',e=>{
+   if(!spectator.open||![bindings.up,bindings.down,bindings.left,bindings.right].includes(e.code))return;
+   e.preventDefault();guestKeys.add(e.code);flushGuestInput();
+ });
+ window.addEventListener('keyup',e=>{if(guestKeys.delete(e.code))flushGuestInput();});
+ window.addEventListener('blur',resetGuestInput);
+}
 document.querySelector('#guest-leave').onclick=()=>{clearReconnectTimers();declined=guest;spectator.close();guest=null;latest=null;stopGuestPaint();document.querySelector('#room-leave').click();};
 spectator.oncancel=e=>{e.preventDefault();document.querySelector('#guest-leave').click();};

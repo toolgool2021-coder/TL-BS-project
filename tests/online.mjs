@@ -81,7 +81,7 @@ const context={
   window:{}, performance:{now:()=>100},
   requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},
   skinFxDuration:{attack:16}, BRAWLERS:{Shelly:{speed:4}}, tlbsWorld:{width:2400,height:1800},
-  arena:{age:100}, bullets:[], moveOnPitch(){}, kickBall:()=>false,
+  arena:{age:100}, bullets:[], moveOnPitch(a,x,y){a.x+=x;a.y+=y;}, kickBall:()=>false,
   spawnBullet(){context.bullets.push({});}, writeMatchField:async()=>{}
 };
 runInNewContext(read('room-match.js') + `
@@ -137,5 +137,19 @@ window.stepRoomBot(late);
 assert.equal(bullets.length,12);
 window.stepRoomBot(late);
 assert.equal(bullets.length,12);
+const beforeMove=late.x;
+commands.set('late',{id:'m',x:0,y:0,dx:4,dy:0,received:100,seq:1,angle:null});
+window.stepRoomBot(late);
+assert.equal(late.x,beforeMove+4);
+commands.get('late').received=-500;
+window.stepRoomBot(late);
+assert.equal(late.x,beforeMove+4);
+latest={...pvpFrame,startAt:0};guest='m';guestUid='late';spectator.open=true;
+guestSticks.set('move',{dx:30,dy:0});
+const local={x:.5,y:.5,fighter:'Shelly'};
+const world={aspect:1,worldWidth:1200,walls:[]};
+predictGuest(local,world,0);
+assert.ok(predictGuest(local,world,1/60).x>.5,'Local movement must render before the next snapshot');
+
 `,context);
 console.log('PASS: position throttling, snapshot ordering, and guest shot deduplication and room reconnection with mocked transport');

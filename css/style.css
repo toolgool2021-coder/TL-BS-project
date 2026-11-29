@@ -243,3 +243,8 @@ dialog {max-height:85dvh;overflow:auto}
 #layout-board [data-control="gadget"] {border-color:#a4ffad}
 
 #layout-keys:not([hidden]) {display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:.55rem}
+
+.guest-stick {position:absolute;z-index:2;transform:translate(-50%,-50%);display:grid;place-items:center;background:#14233495;color:#bceaff;border:2px solid currentColor;border-radius:50%;touch-action:none;user-select:none;padding:0}
+.guest-stick span {display:grid;place-items:center;width:54%;aspect-ratio:1;border-radius:50%;background:#182637;color:inherit;transform:translate(var(--stick-x,0),var(--stick-y,0));pointer-events:none}
+#guest-attack {color:#ffb0a7}
+@media(pointer:fine) and (hover:hover){.guest-stick{display:none}}
