@@ -19,7 +19,7 @@ const arenaLoadouts={
   ['Ульта поражает более широкую область.','Ульта срабатывает на 10 кадров раньше.']],
  Meeple:[['Стены на поле','Задержка хода'],['Точный бросок','Большие клетки'],
   ['Ставит две стенки перед собой на три секунды.','Следующий самонаводящийся снаряд замедляет цель.'],
-  ['Выстрел сильнее доворачивает к цели.','Клетки ульты покрывают большую область.']],
+  ['Доводка выстрела ограничена 18° вместо 12°.','Клетки ульты покрывают большую область.']],
  Sam:[['Разминка','Поднять перчатки'],['Обратный удар','Тяжёлая рукавица'],
   ['Ускоряет Сэма на две секунды.','Возвращает рукавицу раньше и восстанавливает 500 здоровья.'],
   ['Возвращающаяся рукавица наносит больше урона.','Попадания рукавицей замедляют цель.']],
@@ -108,4 +108,27 @@ function arenaGadget(second,angle){
     case 'Byron':return second?armed():heal(560);
  }
  return false;
+}
+
+function steerMeepleShot(shot){
+ const remaining=shot.meepleBudget;
+ if(remaining<=0)return;
+ const heading=Math.atan2(shot.vy,shot.vx);
+ const difference=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+ let best=null,bestDistance=155;
+ for(const target of combatTargets()){
+    if(target.safe||target.spawnShield||target.altitude)continue;
+    const distance=dist(shot,target);
+    if(distance>=bestDistance)continue;
+    const angle=Math.atan2(target.y-shot.y,target.x-shot.x);
+    if(Math.abs(difference(angle,shot.angle))>shot.meepleCone||!visibleTo(shot,target))continue;
+    best=angle;bestDistance=distance;
+ }
+ if(best===null)return;
+ const maxTurn=Math.min(remaining,.038);
+ const turn=Math.max(-maxTurn,Math.min(maxTurn,difference(best,heading)));
+ const speed=Math.hypot(shot.vx,shot.vy);
+ shot.meepleBudget-=Math.abs(turn);
+ shot.vx=Math.cos(heading+turn)*speed;
+ shot.vy=Math.sin(heading+turn)*speed;
 }

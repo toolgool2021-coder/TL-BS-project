@@ -176,7 +176,7 @@ function rosterAttack(angle) {
         if(originalFighters[current]){
             const shot=bullets.at(-1),armed=p.arenaGadgetArmed;
             shot.damage=originalFighters[current].damage;
-            if(current==='Meeple'){shot.meepleTurn=arenaPassive('Meeple',0)?.11:.065;if(armed)shot.originalSlow=75;}
+            if(current==='Meeple'){shot.meepleTurn=true;shot.meepleBudget=(arenaPassive('Meeple',0)?18:12)*Math.PI/180;shot.meepleCone=shot.meepleBudget+.08;if(armed)shot.originalSlow=75;}
             if(current==='Basalt'&&arenaPassive('Basalt',1))shot.originalSlow=85;
             if(current==='Vortex'&&armed)shot.originalSlow=90;
             if(current==='Lumen')shot.lumenHeal=(arenaPassive('Lumen',1)?320:220)+(armed?350:0);

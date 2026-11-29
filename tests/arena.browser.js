@@ -1118,6 +1118,32 @@
     check(!document.querySelector('#skin-preview').hidden,'Signature skin did not show its rendered model');
     drawFrame();
 
+    for(const [passive,limit] of [['0',18],['1',12]]){
+      begin('Meeple');
+      p.passiveChoice=passive;
+      trainingTargets=[];
+      enemy.x=p.x+150;enemy.y=p.y+27;
+      attack(0,false);
+      const shot=bullets[0];
+      for(let i=0;i<35;i++)steerMeepleShot(shot);
+      check(Math.abs(Math.atan2(shot.vy,shot.vx))<=limit*Math.PI/180+1e-8,'Meeple exceeded its total turn limit');
+      shot.x=p.x;shot.y=p.y;shot.vx=13;shot.vy=0;shot.meepleBudget=limit*Math.PI/180;
+      enemy.y=p.y+140;
+      steerMeepleShot(shot);
+      check(shot.vy===0,'Meeple acquired a target outside its aim cone');
+      enemy.x=p.x+130;enemy.y=p.y+20;
+      tlbsMapWalls.push({x:p.x+55,y:p.y-35,w:16,h:75});
+      steerMeepleShot(shot);
+      check(shot.vy===0,'Meeple aimed through cover');
+    }
+
+    begin('Shelly');
+    const previous={x:500,y:500,altitude:0},after={x:500,y:496,altitude:0};
+    const vertical=[.25,.5,.75].map(fraction=>interpolatePlayer(previous,after,fraction).y);
+    check(vertical.join(',')==='499,498,497','Vertical movement skipped render positions');
+    const respawn={x:500,y:300,altitude:0};
+    check(interpolatePlayer(previous,respawn,.5)===respawn,'Respawn interpolated across the map');
+
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
       begin('Shelly', mode);
