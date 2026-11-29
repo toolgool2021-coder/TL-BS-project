@@ -1,22 +1,25 @@
 let touchControls=matchMedia('(any-pointer: coarse)').matches;
-function superHome(){return {x:canvas.width-55,y:canvas.height-110}}
+function superHome(){return controlHome('super')}
 const savedControlScale=Number(localStorage.getItem('tlbs.controls.scale'));
 window.tlbsControlScale=Number.isFinite(savedControlScale)&&savedControlScale>0?savedControlScale:1;
 window.tlbsSensitivity=Number(localStorage.getItem('tlbs.controls.sensitivity'))||1;
 function touchPoint(t){const r=canvas.getBoundingClientRect();return {x:(t.clientX-r.left)*canvas.width/r.width,y:(t.clientY-r.top)*canvas.height/r.height}}
 canvas.addEventListener('touchstart',e=>{
- if(!gameActive)return;e.preventDefault();touchControls=true;
+ if(!gameActive)return;e.preventDefault();if(!touchControls){touchControls=true;applyControlLayout();}
  for(const t of e.changedTouches){const {x,y}=touchPoint(t),h=superHome();
- const j=isUltReady&&!joyU.active&&Math.hypot(x-h.x,y-h.y)<42*window.tlbsControlScale?joyU:x<canvas.width/2?joyL:joyR;
+ const move=controlHome('move'),shot=controlHome('attack');
+ const j=Math.hypot(x-h.x,y-h.y)<37?joyU:
+    Math.hypot(x-move.x,y-move.y)<Math.hypot(x-shot.x,y-shot.y)?joyL:joyR;
  if(j.active)continue;Object.assign(j,{active:true,id:t.identifier,x,y,cx:x,cy:y});}
 },{passive:false});
 canvas.addEventListener('touchmove',e=>{if(!gameActive)return;e.preventDefault();for(const t of e.changedTouches){const q=touchPoint(t);for(const j of [joyL,joyR,joyU])if(j.active&&j.id===t.identifier){j.cx=q.x;j.cy=q.y;}}},{passive:false});
 canvas.addEventListener('touchcancel',e=>{for(const t of e.changedTouches)for(const j of [joyL,joyR,joyU])if(j.id===t.identifier){j.active=false;j.id=null;}},{passive:false});
-canvas.addEventListener('touchend',e=>{e.preventDefault();for(const t of e.changedTouches){const q=touchPoint(t);for(const j of [joyL,joyR,joyU])if(j.active&&j.id===t.identifier){const dx=q.x-j.x,dy=q.y-j.y;j.cx=q.x;j.cy=q.y;const variableThrow=variableAim(j===joyU);try{if(gameActive&&j!==joyL&&(variableThrow||Math.hypot(dx,dy)>10))attack(Math.atan2(dy,dx),j===joyU,Math.hypot(dx,dy)*window.tlbsSensitivity);}finally{j.active=false;j.id=null;}}}},{passive:false});
+canvas.addEventListener('touchend',e=>{e.preventDefault();for(const t of e.changedTouches){const q=touchPoint(t);for(const j of [joyL,joyR,joyU])if(j.active&&j.id===t.identifier){const dx=q.x-j.x,dy=q.y-j.y;j.cx=q.x;j.cy=q.y;const variableThrow=variableAim(j===joyU);try{if(gameActive&&j!==joyL&&(j!==joyU||isUltReady)&&(variableThrow||Math.hypot(dx,dy)>10))attack(Math.atan2(dy,dx),j===joyU,Math.hypot(dx,dy)*window.tlbsSensitivity);}finally{j.active=false;j.id=null;}}}},{passive:false});
 const pressedKeys = new Set();
 let aimPoint = null;
 let drag = null;
-let bindings = {up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',super:'Space'};
+const defaultBindings={up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',super:'Space',gadget:'KeyG',pins:'KeyE'};
+let bindings={...defaultBindings};
 try { Object.assign(bindings, JSON.parse(localStorage.getItem('tlbs.keys') || '{}')); } catch {}
 function resetControls() {
     document.getElementById('pin-menu').style.display='none';
@@ -27,13 +30,13 @@ window.addEventListener('blur', resetControls);
 
 window.addEventListener('keydown', e => {
     if(!gameActive) return;
-    if(e.code==='KeyG'){e.preventDefault();if(!e.repeat)tlbsUseGadget();return;}
+    if(e.code===bindings.gadget){e.preventDefault();if(!e.repeat)tlbsUseGadget();return;}
     if(e.code==='Escape') {
         if(drag||joyR.active||joyU.active||tlbsGadgetAim!==null)resetControls();
         else exitToMenu();
         return;
     }
-    if(e.code==='KeyE') { e.preventDefault();if(!e.repeat) togglePinMenu();return; }
+    if(e.code===bindings.pins) { e.preventDefault();if(!e.repeat) togglePinMenu();return; }
     const digit=/^(?:Digit|Numpad)([1-5])$/.exec(e.code);
     if(digit && document.getElementById('pin-menu').style.display==='flex') {
         e.preventDefault();
@@ -47,7 +50,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => pressedKeys.delete(e.code));
 canvas.addEventListener('pointerdown', e => {
     if (!gameActive || e.pointerType !== 'mouse' || e.button !== 0 || drag) return;
-    touchControls=false;
+    if(touchControls){touchControls=false;applyControlLayout();}
     drag = {id:e.pointerId, x:e.clientX, y:e.clientY};
     if(variableAim(pressedKeys.has(bindings.super)))aimPoint={x:0,y:0};
     canvas.setPointerCapture(e.pointerId);
@@ -73,7 +76,7 @@ canvas.addEventListener('lostpointercapture', e => {
 function playerMoveSpeed(){
     const cloakBonus=current==='Leon'&&p.passiveChoice==='0'&&p.hiddenTicks>0?1.25:1;
     const fullAmmo=current==='Bibi'&&p.passiveChoice==='0'&&ammo>=BRAWLERS.Bibi.maxAmmo?1.15:1;
-    return BRAWLERS[current].speed*p.speedMult*cloakBonus*fullAmmo*(current==='Inertia'?1+p.inertiaMeter/170+(p.inertiaMeter>=99?.12:0)+(p.inertiaSuper>0?.22:0):1)*(p.slow>0?.5:1);
+    return BRAWLERS[current].speed*p.speedMult*cloakBonus*fullAmmo*(current==='Inertia'?1+.70*(p.inertiaMeter/100)**2+(p.inertiaSuper>0?.22:0):1)*(p.slow>0?.5:1);
 }
 function keyboardMovement(){
     const x=Number(pressedKeys.has(bindings.right))-Number(pressedKeys.has(bindings.left));

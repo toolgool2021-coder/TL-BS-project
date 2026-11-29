@@ -179,7 +179,7 @@ function tickInertia(){
     const previous=p.inertiaHeading;
     const turn=previous==null?0:Math.abs(Math.atan2(Math.sin(heading-previous),Math.cos(heading-previous)));
     p.inertiaHeading=heading;
-    p.inertiaMeter=turn>Math.PI/3?0:Math.min(100,p.inertiaMeter+(arenaPassive('Inertia',0)?3.4:2.5));
+    p.inertiaMeter=turn>Math.PI/3?0:Math.min(100,p.inertiaMeter+(.65+1.48*p.inertiaMeter/100)*(arenaPassive('Inertia',0)?1.28:1));
  }else{
     p.inertiaMeter=Math.max(0,p.inertiaMeter-7);
     if(!p.inertiaMeter)p.inertiaHeading=null;

@@ -96,7 +96,7 @@ function clearCombatTimers() {
                 case 'Barley': spawnBarleyBottle(angle, combatShape(false).range, 'fire'); break;
                 case 'Brock': {
                     const fast=p.passiveChoice==='0';
-                    spawnBullet(angle,fast?17.5:14,fast?48:60,false,p.brockHeavy?9:5);
+                    spawnBullet(angle,fast?15:12,fast?56:70,false,p.brockHeavy?9:5);
                     if(p.brockHeavy)bullets.at(-1).damage=760;
                     p.brockHeavy=false;
                     break;
@@ -268,7 +268,7 @@ function clearCombatTimers() {
             }
             if(current==='Dynamike'&&p.passiveChoice==='0'&&!p.out&&!p.motion&&(t.type==='boom'||t.type==='bigBoom')&&Math.hypot(p.x-t.tx,p.y-t.ty)<(t.type==='bigBoom'?140:80)){const a=Math.hypot(p.x-t.tx,p.y-t.ty)<5?0:Math.atan2(p.y-t.ty,p.x-t.tx);beginTravel(a,100,22,'Dynamike',0);}
             if(t.heal&&current==='Barley'&&!p.out)p.hp=Math.min(p.maxHp,p.hp+200);
-            zones.push({x:t.tx,y:t.ty,sticky:t.sticky,damage:t.damage,type:t.type==='bigBoom'||t.type==='yarn'?'boom':t.type,isBig:t.type==='bigBoom',satchel:t.satchel,isUlt:t.isUlt,r:t.blastRadius??(t.type==='yarn'?kitYarn.radius:t.type==='bigBoom'?140:t.type==='fire'?55:80),
+            zones.push({x:t.tx,y:t.ty,sticky:t.sticky,damage:t.damage,fxStyle:t.fxStyle,type:t.type==='bigBoom'||t.type==='yarn'?'boom':t.type,isBig:t.type==='bigBoom',satchel:t.satchel,isUlt:t.isUlt,r:t.blastRadius??(t.type==='yarn'?kitYarn.radius:t.type==='bigBoom'?140:t.type==='fire'?55:80),
                 life:t.type==='mine'?(t.extended?210:150):t.type==='fire'?120:14});
             throws.splice(i,1);
         }
@@ -419,7 +419,7 @@ function landRosterMove(m){
             const next=targets.filter(t=>!t.safe&&!t.out&&!t.spawnShield&&!t.altitude&&!chained.has(t)&&dist(p,t)<=(p.passiveChoice==='0'?210:160))
                 .sort((a,b)=>dist(p,a)-dist(p,b))[0];
             if(next){
-                beginTravel(angleTo(next),dist(p,next),14,'Fang',m.radius);
+                beginTravel(angleTo(next),dist(p,next),19,'Fang',m.radius);
                 p.motion.chain=chained;
             }
         }

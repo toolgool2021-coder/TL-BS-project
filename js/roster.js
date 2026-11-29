@@ -258,7 +258,7 @@ function rosterSuper(angle) {
             break;
         case 'station': summon('station',destination(angle,combatShape(true).range)); break;
         case 'bear': summon('bear',destination(angle,combatShape(true).range)); break;
-        case 'escape': zones.push({...p,type:'boom',r:105,life:15,isBig:true,isUlt:true}); beginTravel(angle,combatShape(true).range,32,'Piper',24); break;
+        case 'escape': zones.push({...p,type:'boom',r:105,life:15,isBig:true,isUlt:true}); beginTravel(angle,combatShape(true).range,38,'Piper',24); break;
         case 'cloak': p.hiddenTicks=260; break;
         case 'sandstorm': zones.push({...step(combatShape(true).range),type:'sandstorm',r:combatShape(true).radius,life:360,burn:p.passiveChoice==='0'}); break;
         case 'thorns': zones.push({...step(combatShape(true).range),type:'fire',r:100,life:180,isUlt:true,spikeHeal:p.passiveChoice==='1'}); break;
@@ -276,7 +276,7 @@ function rosterSuper(angle) {
             else {const shape=combatShape(true);beginTravel(angle,shape.range,24,current,shape.radius);}
             break;
         case 'upgrade': case 'return': case 'kick': case 'leap': case 'pounce': {
-            const shape=combatShape(true);beginTravel(angle,shape.range,current==='Kit'?26:20,current,shape.radius);break;
+            const shape=combatShape(true);beginTravel(angle,shape.range,current==='Kit'?30:25,current,shape.radius);break;
         }
         case 'hook':
             spawnBullet(angle,14,p.passiveChoice==='0'?29:23,true,8,'anchor');

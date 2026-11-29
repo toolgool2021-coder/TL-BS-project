@@ -192,7 +192,7 @@
     enemy.x=p.x+355;
     trainingTargets=Array.from({length:4},(_,i)=>({x:enemy.x+105*(i+1),y:500,hp:30000,maxHp:30000}));
     useUltimate(0);
-    frames(80);
+    frames(100);
     const fangTargets=[enemy,...trainingTargets];
     check(fangTargets.slice(0,4).every(t=>t.hp===28400) && fangTargets[4].hp===30000,
       'Fang did not hit exactly four different opponents once');
@@ -323,7 +323,7 @@
     enemy.x=p.x+355;
     trainingTargets=[{x:enemy.x+195,y:p.y,hp:30000,maxHp:30000}];
     useUltimate(0);
-    frames(40);
+    frames(50);
     check(trainingTargets[0].hp===28400,'Fang extended chain missed the second target');
 
     begin('Kit');
@@ -716,7 +716,7 @@
     p.passiveChoice='0';
     tlbsUseGadget();
     attack(0,false);
-    check(bullets[0].vx===17.5&&!p.brockHeavy,'Brock fast heavy rocket failed');
+    check(bullets[0].vx===15&&!p.brockHeavy,'Brock fast heavy rocket failed');
     frames(12);
     check(enemy.hp===enemy.maxHp-760,'Brock heavy rocket did not deal its stated damage');
     begin('Brock');
@@ -1009,7 +1009,7 @@
     ultCharge=100;updateUI();
     const piperX=p.x;
     attack(0,true,42);
-    frames(35);
+    frames(43);
     check(p.x===piperX+440,'Piper did not travel the new full range');
 
     begin('Kestrel');
@@ -1263,7 +1263,11 @@
     check(ammo===beforeInertia&&!bullets.length&&document.querySelector('#ammo-container').classList.contains('meter'),'Inertia still had a shooting attack');
     enemy.x=p.x+800;
     p.botVx=4;p.botVy=0;
-    for(let i=0;i<46;i++)tickInertia();
+    p.passiveChoice='1';
+    const startingSpeed=playerMoveSpeed();
+    for(let i=0;i<25;i++)tickInertia();
+    check(p.inertiaMeter<25&&playerMoveSpeed()<startingSpeed*1.05,'Inertia accelerated too fast from rest');
+    for(let i=0;i<100;i++)tickInertia();
     check(p.inertiaMeter===100,'Inertia did not reach top speed');
     const inertiaTopSpeed=playerMoveSpeed();
     p.botVx=0;p.botVy=-4;
@@ -1328,6 +1332,36 @@
     const expired=skinFx.find(f=>f.kind==='death');
     for(let i=0;i<45;i++)advanceSkinFx();
     check(!skinFx.includes(expired)&&skinFx.length===0,'Effects did not expire');
+
+    begin('Barley');
+    spawnBarleyBottle(0,140,'fire');
+    frames(32);
+    const fire=zones.find(z=>z.type==='fire');
+    check(fire&&fire.life>90,'Barley puddle vanished after landing');
+    const fireCanvas=document.createElement('canvas');
+    fireCanvas.width=fireCanvas.height=140;
+    const fireBrush=fireCanvas.getContext('2d');
+    drawFireZone(fireBrush,{...fire,x:70,y:70,life:2},0);
+    check(fireBrush.getImageData(70,70,1,1).data[3]>0&&fireBrush.getTransform().isIdentity,
+        'Fire was invisible near the end of its life or leaked a transform');
+
+    layoutDevice.value='touch';
+    saveControlPosition('gadget',.23,.66);
+    saveControlPosition('attack',.13,.75);
+    check(controlHome('attack',640,320,'touch').x<100,'Touch attack did not move');
+    check(Math.abs(controlHome('gadget',640,320,'touch').x-147.2)<.01,'Touch gadget position was lost');
+    layoutDevice.value='mouse';
+    saveControlPosition('gadget',.73,.50);
+    check(controlHome('gadget',640,320,'mouse').x>450&&controlHome('gadget',640,320,'touch').x<160,
+        'PC layout overwrote the phone layout');
+    const gadgetKey=layoutKeys.querySelector('[data-action="gadget"]');
+    gadgetKey.click();
+    gadgetKey.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyH',key:'h'}));
+    check(bindings.gadget==='KeyH'&&JSON.parse(localStorage.getItem('tlbs.keys')).gadget==='KeyH',
+        'PC gadget key did not save');
+    document.getElementById('layout-reset').click();
+    layoutDevice.value='touch';
+    document.getElementById('layout-reset').click();
 
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {

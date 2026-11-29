@@ -9,7 +9,7 @@ const skinMotifs={
 const fallbackSkinMotifs=[
     [0,'Грани'],[1,'Искры'],[2,'Дуги'],[3,'Капли'],[4,'Волны'],[5,'Осколки']
 ];
-const skinFxDuration={trail:20,attack:16,super:27,impact:24,spawn:40,death:36};
+const skinFxDuration={trail:20,attack:16,super:27,impact:24,spawn:40,death:36,gadget:34};
 const skinFx=[];
 let skinFxTick=0;
 const skinFxProfiles=new Map();
@@ -81,10 +81,18 @@ function drawSkinFx(g,event,scale=1,quality=1){
     const {motif,primary,light}=skinFxProfile(fighter,skin);
     const direction=kind==='attack'||kind==='super';
     const trail=kind==='trail';
+    const gadget=kind==='gadget';
     const count=trail?2:quality===0?3:kind==='super'||kind==='spawn'||kind==='death'?8:5;
     g.save();g.translate(event.x,event.y);g.scale(scale,scale);
     g.globalAlpha=(1-age)*(skin===0?.65:.93);
     g.lineWidth=skin===1?2.4:1.55;g.lineCap='round';
+    if(gadget){
+        g.strokeStyle=light;
+        const radius=21+age*25;
+        for(let side=0;side<6;side++){
+            g.beginPath();g.arc(0,0,radius,side*Math.PI/3-age,side*Math.PI/3+.58-age);g.stroke();
+        }
+    }
     for(let i=0;i<count;i++){
         const a=direction?angle+(i/(count-1)-.5)*(kind==='super'?1.7:.8):trail?angle+Math.PI+(i-.5)*.8:angle+i*Math.PI*2/count;
         const d=trail?12+age*14:kind==='spawn'?38-26*age:direction?23+age*26:6+age*42;
@@ -109,6 +117,26 @@ function drawSkinProjectile(g,x,y,angle,fighter,skin,scale=1){
         drawSkinGlyph(g,skin===1?(motif+1)%6:motif,4-i*.7);
         if(skin===2&&motif!==1&&motif!==4)g.fill();
         g.stroke();
+    }
+    g.restore();
+}
+
+function drawFireZone(g,zone,quality){
+    const {x,y,r,life}=zone;
+    const theme=zone.fxStyle&&skinFxProfile(zone.fxStyle.fighter,zone.fxStyle.skin);
+    g.save();g.translate(x,y);
+    g.fillStyle='#61262dd9';g.strokeStyle='#ffad60';g.lineWidth=2.5;
+    g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill();g.stroke();
+    const count=quality===0?5:9;
+    for(let i=0;i<count;i++){
+        const angle=i*2.39996, distance=r*.72*Math.sqrt(i/count);
+        const height=8+5*(1+Math.sin(i*1.9-life*.22));
+        const px=Math.cos(angle)*distance,py=Math.sin(angle)*distance;
+        g.fillStyle=i%2===0?'#ffd285':theme?.light||'#ff814e';
+        g.beginPath();g.moveTo(px-5,py);
+        g.quadraticCurveTo(px-7,py-height*.45,px+2,py-height);
+        g.quadraticCurveTo(px+1,py-height*.5,px+6,py-3);
+        g.quadraticCurveTo(px+7,py+6,px-5,py);g.fill();
     }
     g.restore();
 }

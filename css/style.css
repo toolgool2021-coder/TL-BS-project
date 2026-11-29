@@ -137,9 +137,9 @@ dialog {max-height:85dvh;overflow:auto}
 .match-panel label:has(#gadget-choice),.match-panel label:has(#passive-choice){display:grid;gap:7px;font-size:13px;font-weight:700;color:#dce6f5}.match-panel #gadget-choice,.match-panel #passive-choice{width:100%;min-height:44px;padding:10px 12px;border:1px solid #43516b;border-radius:10px;background:#242f46;color:#f5f7ff;font:inherit;color-scheme:dark}
 
 /* Distinct silhouettes for currently implemented gadgets. */
-#tlbs-gadget{display:flex!important;align-items:center;justify-content:center;flex-direction:column;gap:2px;box-shadow:0 6px 22px #0008;transition:background .15s,filter .15s,transform .15s}
+#tlbs-gadget{display:flex!important;align-items:center;justify-content:center;flex-direction:column;gap:2px;box-shadow:0 6px 22px #0008;transition:background .15s,filter .15s,scale .15s}
 #tlbs-gadget[hidden]{display:none!important}
-#tlbs-gadget:active:not(:disabled){transform:scale(.91)}
+#tlbs-gadget:active:not(:disabled){scale:.91}
 #tlbs-gadget:disabled{filter:grayscale(1);cursor:not-allowed}
 .tlbs-gadget-symbol{position:relative;width:29px;height:23px;display:block}
 .tlbs-gadget-count{font:800 12px/1 system-ui}
@@ -226,3 +226,14 @@ dialog {max-height:85dvh;overflow:auto}
 
 #ammo-container.meter .ammo-cell { width: 104px; }
 #ammo-status { color: #ffe5a3; font-size: 10px; margin-inline-start: 5px; align-self: center; white-space: nowrap; }
+
+#control-layout {width:min(680px,92vw);max-height:92dvh;overflow:auto;background:#172435;color:#edf7ff;border:1px solid #557187;border-radius:16px}
+#control-layout h2 {margin:0 0 .55rem}
+#control-layout p {font-size:.83rem;margin:.45rem 0;color:#c4d4e2}
+#layout-board {position:relative;height:clamp(122px,43dvh,330px);margin:.5rem 0;background:#243b48;border:1px solid #668091;border-radius:10px}
+#layout-board button {position:absolute;transform:translate(-50%,-50%);touch-action:none;user-select:none;background:#172233;color:#edf7ff;border:2px solid #a6dfff;border-radius:22px;padding:.5rem;font:600 .76rem system-ui;cursor:grab}
+#layout-board [data-control="attack"] {border-color:#ff9999}
+#layout-board [data-control="super"] {border-color:#ffdb72}
+#layout-board [data-control="gadget"] {border-color:#a4ffad}
+
+#layout-keys:not([hidden]) {display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:.55rem}

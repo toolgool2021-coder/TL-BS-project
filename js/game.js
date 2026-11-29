@@ -128,7 +128,7 @@ function tlbsUseGadget(angleOverride){if(!gameActive||p.out||match.finished||!(p
     if(Object.hasOwn(arenaLoadouts,current)){
         const angle=Number.isFinite(angleOverride)?angleOverride:aimPoint?Math.atan2(aimPoint.y,aimPoint.x):angleTo(enemy);
         if(!arenaGadget(second,angle))return;
-        p.gadgetFlash=24;p.gadgetUses--;p.gadgetCooldown=300;updateUI();return;
+        p.gadgetFlash=24;emitSkinFx("gadget",p);p.gadgetUses--;p.gadgetCooldown=300;updateUI();return;
     }
     if(current==='Dynamike'){if(second)p.satchel=true;else{p.speedMult=1.2;p.boostTimer=120;for(let i=0;i<12;i++)spawnBarleyBottle(i*Math.PI/6,70+i%3*45,'boom',false);}}else if(current==='Chester'){if(!second){if(ultCharge<100)return;p.jackpot=((p.jackpot||0)+1+Math.floor(Math.random()*4))%5;}else{const r=Math.floor(Math.random()*3);if(r===0){p.speedMult=1.25;p.boostTimer=300;}else if(r===1)p.candyReload=300;else p.candyDamage=300;}}else if(current==='Griff'){if(second)p.griffExtra=true;else {const a=Number.isFinite(angleOverride)?angleOverride:aimPoint?Math.atan2(aimPoint.y,aimPoint.x):joyR.active?Math.atan2(joyR.cy-joyR.y,joyR.cx-joyR.x):Math.atan2(enemy.y-p.y,enemy.x-p.x);zones.push({x:p.x,y:p.y,sx:p.x,sy:p.y,tx:Math.max(22,Math.min(tlbsWorld.width-22,p.x+Math.cos(a)*180)),ty:Math.max(22,Math.min(tlbsWorld.height-22,p.y+Math.sin(a)*180)),type:'griffPiggy',r:90,life:144});};}else if(current==='Crow'){if(second){for(const t of combatTargets()){if(!tlbsCrowPoison.has(t)||t.safe||t.spawnShield)continue;t.slow=Math.max(t.slow||0,210);}}else p.shield=180;}
     else if(current==='Piper'){
@@ -359,6 +359,7 @@ function tlbsUseGadget(angleOverride){if(!gameActive||p.out||match.finished||!(p
         else {if(p.cordSlow)return;p.cordSlow=true;}
     }else return;
     p.gadgetFlash=24;
+    emitSkinFx("gadget",p);
     p.gadgetUses--;p.gadgetCooldown=300;updateUI();}
 // Chester's five existing super variants, in rosterSuper order.
 const chesterSuperIcons=[['💣','Взрыв'],['☠','Ядовитое облако'],['✦','Оглушение'],['✹','Леденцовая зона'],['✚','Лечение']];
@@ -599,6 +600,7 @@ function tlbsMiniMap(){
         }));
         superFx=null;
         p.motion=null;
+        applyControlLayout();
         resetSkinFx();
         setupMatch();
         if(!arena&&match.mode!=='duel')emitSkinFx('spawn',p);
@@ -671,7 +673,7 @@ function tlbsMiniMap(){
             gadget.lastElementChild.textContent=status;
             gadget.style.background=uses<=0?'#30343b':cooldown?'#737982':'#38ad63';
             gadget.style.borderColor=gadget.disabled?'#a0a5ad':'#a4ffad';
-            gadget.title=(tlbsLoadouts[current]?.[0]?.[choice]||'Гаджет')+' (G)';
+            gadget.title=(tlbsLoadouts[current]?.[0]?.[choice]||'Гаджет')+' ('+bindings.gadget.replace(/^Key/,'')+')';
             gadget.setAttribute('aria-label',gadget.title+', '+status);
         }
         isUltReady=ultCharge>=100;
@@ -1248,6 +1250,9 @@ function tlbsMiniMap(){
         }
         zones.forEach(z => {
             if(!inViewport(z.x,z.y,Math.max(0,z.r||0)+70))return;
+            if(z.type==='fire'||z.type==='emberTrack'){
+                drawFireZone(ctx,z,graphicsQuality());return;
+            }
             if(z.type==='meepleRule'){
                 ctx.save();ctx.fillStyle='#c87ce640';ctx.strokeStyle='#f6c9ff';ctx.lineWidth=3;ctx.setLineDash([9,7]);
                 ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
@@ -1312,6 +1317,13 @@ function tlbsMiniMap(){
             ctx.fillStyle='#10182766';ctx.strokeStyle=j===joyU?'#ffdb72':j===joyR?'#ff7777':'#a6dfff';ctx.lineWidth=2;
             ctx.beginPath();ctx.arc(j.x,j.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
             ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(j.x+dx*k,j.y+dy*k,17*window.tlbsControlScale,0,Math.PI*2);ctx.fill();
+        }
+        for(const [name,j,label,color] of [['move',joyL,'↔','#a6dfff'],['attack',joyR,'➤','#ff9999'],['super',joyU,'★','#ffdb72']]){
+            if(j.active||(j===joyU&&isUltReady))continue;
+            const home=controlHome(name);
+            ctx.fillStyle='#10182766';ctx.strokeStyle=color;ctx.lineWidth=2;
+            ctx.beginPath();ctx.arc(home.x,home.y,27,0,Math.PI*2);ctx.fill();ctx.stroke();
+            ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 19px system-ui';ctx.fillText(label,home.x,home.y);
         }
         if(isUltReady&&!joyU.active){const h=superHome();ctx.fillStyle='#ffcf55aa';ctx.beginPath();ctx.arc(h.x,h.y,30,0,Math.PI*2);ctx.fill();ctx.fillStyle='#352100';ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(tlbsSuperIcon(),h.x,h.y);}
         ctx.restore();
