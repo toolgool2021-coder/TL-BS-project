@@ -599,7 +599,9 @@ function tlbsMiniMap(){
         }));
         superFx=null;
         p.motion=null;
+        resetSkinFx();
         setupMatch();
+        if(!arena&&match.mode!=='duel')emitSkinFx('spawn',p);
         tlbsFollowCamera(true);
         ammo = BRAWLERS[current].maxAmmo;
         renderAmmo();
@@ -726,9 +728,14 @@ function tlbsMiniMap(){
         const others=(arena?.actors||[enemy]).filter(actor=>actor!==p);
         const previous=others.map(actor=>({x:actor.x,y:actor.y}));
         const playerBefore=playerPose();
+        advanceSkinFx();
         tick();
         animateFighter(p,playerBefore);
         others.forEach((actor,i)=>animateFighter(actor,previous[i]));
+        if(!p.out&&!p.isFlying&&skinFxTick%(graphicsQuality()===0?10:5)===0){
+            const step=Math.hypot(p.x-playerBefore.x,p.y-playerBefore.y);
+            if(step>.5&&step<50)emitSkinFx('trail',p);
+        }
     }
 
     function tick() {
@@ -880,6 +887,9 @@ function tlbsMiniMap(){
             }
             const target = targets.find(t => !b.visited?.includes(t) && Math.hypot(b.x-t.x,b.y-t.y)<30);
             if (!target) continue;
+            if(b.fxStyle&&(!b.owner||b.owner===p)&&!target.spawnShield&&!target.altitude){
+                emitSkinFx('impact',p,Math.atan2(b.vy,b.vx),b,b.fxStyle);
+            }
             if(originalFighters[b.special]&&!target.spawnShield&&!target.altitude){
                 const distance=Math.hypot(b.x-b.originX,b.y-b.originY);
                 if(b.rytmaHeal&&current==='Rytma'&&!p.out&&!target.safe)p.hp=Math.min(p.maxHp,p.hp+160);
@@ -1121,6 +1131,9 @@ function tlbsMiniMap(){
         if(match.mode==='ball')paintPitch();
         else {ctx.save();for(const r of tlbsMapWalls){if(r.x+r.w<tlbsCamera.x||r.x>tlbsCamera.x+arenaView().width||r.y+r.h<tlbsCamera.y||r.y>tlbsCamera.y+arenaView().height)continue;ctx.fillStyle='#243a4b';ctx.fillRect(r.x,r.y+5,r.w,r.h);ctx.fillStyle=r.temporary?'#f3a6d1':'#678393';ctx.fillRect(r.x,r.y,r.w,r.h-5);}ctx.restore();}
         drawObjective();
+        for(const event of skinFx){
+            if(canDrawSkinFx(event)&&inViewport(event.x,event.y,85))drawSkinFx(ctx,event,1,graphicsQuality());
+        }
         if(realm){ctx.save();ctx.fillStyle='#ebd9ff';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText('Царство теней · '+Math.ceil(realm.left/60)+' с',tlbsCamera.x+arenaView().width/2,tlbsCamera.y+100);ctx.restore();}
         if(tlbsGadgetAim!==null&&current==='Griff'){const x=Math.max(22,Math.min(tlbsWorld.width-22,p.x+Math.cos(tlbsGadgetAim)*180)),y=Math.max(22,Math.min(tlbsWorld.height-22,p.y+Math.sin(tlbsGadgetAim)*180));ctx.save();ctx.strokeStyle='#baffaa';ctx.fillStyle='#baffaa22';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x,y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(x,y,90,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
         if((joyR.active || joyU.active || aimPoint) && !pip.active) {
@@ -1152,6 +1165,7 @@ function tlbsMiniMap(){
         for(const t of throws) {
             const u=Math.max(0,Math.min(1,t.age/30)), x=t.x+(t.tx-t.x)*u, y=t.y+(t.ty-t.y)*u;
             if(!inViewport(x,y,82))continue;
+            if(t.fxStyle)drawSkinProjectile(ctx,x,y-70*Math.sin(Math.PI*u),t.fxAngle,t.fxStyle.fighter,t.fxStyle.skin);
             ctx.fillStyle='#17213488';ctx.beginPath();ctx.ellipse(x,y,9,4,0,0,7);ctx.fill();
             if(t.type==='meepleWalls'){
                 ctx.save();ctx.translate(x,y-70*Math.sin(Math.PI*u));ctx.rotate(u*Math.PI);
@@ -1209,6 +1223,12 @@ function tlbsMiniMap(){
         for(const a of new Set([p,...(arena?.actors||[enemy,...trainingTargets])]))if(inPlane(a)&&inViewport(a.x,a.y,115+(a.altitude||0)))tlbsActorHUD(a,a===p);
         drawPin(localPose.x,localPose.y,activePin);
         drawPin(enemy.x, enemy.y, enemyPin);
+        for(const b of bullets){
+            if(b.fxStyle&&inViewport(b.x,b.y,30)){
+                const angle=Number.isFinite(b.vx)?Math.atan2(b.vy,b.vx):b.angle;
+                drawSkinProjectile(ctx,b.x,b.y,angle,b.fxStyle.fighter,b.fxStyle.skin);
+            }
+        }
         bullets.forEach(b=>{if(!inViewport(b.x,b.y,24+(b.size||0)))return;if(!['griffCoin','griffNote'].includes(b.special)){drawCombatProjectile(b);return;}ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));ctx.lineWidth=2;ctx.strokeStyle='#715c24';if(b.special==='griffCoin'){ctx.fillStyle='#ffd34e';ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.fill();ctx.stroke();}else{ctx.fillStyle='#9ee4a1';ctx.fillRect(-11,-6,22,12);ctx.strokeRect(-11,-6,22,12);ctx.fillStyle='#39764a';ctx.fillRect(-3,-4,6,8);}ctx.restore();});
         tlbsPaintHits();
         paintHammer();paintWaves();

@@ -53,9 +53,11 @@ function clearCombatTimers() {
             ultCharge = 0;
             sounds.ult.currentTime = 0;
             sounds.ult.play();
+            emitSkinFx('super',p,angle);
             useUltimate(angle);
         } else if (!isUltAction && (ammo>=1||(current==='Rytma'&&p.rytmaMarks.length===2))) {
             if(current!=='Rytma'||p.rytmaMarks.length<2)ammo -= 1;
+            emitSkinFx('attack',p,angle);
             if(current!=='Frank') attackFx.push({x:p.x,y:p.y,angle,shape:combatShape(false),color:BRAWLERS[current].color,fighter:current,age:0});
             sounds.shoot.currentTime = 0;
             sounds.shoot.play();
@@ -235,7 +237,7 @@ function clearCombatTimers() {
     }
 
     function spawnBullet(angle, speed, life, isUlt, size=5, special='', origin=p) {
-        bullets.push({ x: origin.x, y: origin.y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, life, isUlt, size, originX:origin.x,originY:origin.y,type: 'normal', special, angle: angle });
+        bullets.push({ x: origin.x, y: origin.y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, life, isUlt, size, originX:origin.x,originY:origin.y,type: 'normal', special, angle, fxStyle:fighterFxStyle(origin) });
     }
 
     function spawnBarleyBottle(angle, dist, type, isUlt) { 
@@ -244,7 +246,7 @@ function clearCombatTimers() {
         const barleyNormal=current==='Barley'&&type==='fire'&&!isUlt;
         const sticky=barleyNormal&&p.barleySticky;
         if(sticky)p.barleySticky=false;
-        throws.push({x:p.x,y:p.y,tx,ty,type,isUlt,sticky,damage:barleyNormal&&p.passiveChoice==='0'?500:undefined,
+        throws.push({x:p.x,y:p.y,tx,ty,type,isUlt,sticky,fxStyle:fighterFxStyle(p),fxAngle:angle,damage:barleyNormal&&p.passiveChoice==='0'?500:undefined,
             heal:barleyNormal&&p.passiveChoice==='1',extended:current==='Tick'&&type==='mine'&&p.passiveChoice==='0',
             trapRadius:type==='boMine'?combatShape(true).radius:undefined,quickTrap:type==='boMine'&&p.passiveChoice==='0',satchel:current==='Dynamike'&&!isUlt&&p.satchel,age:0});if(current==='Dynamike'&&!isUlt)p.satchel=false;
     }
@@ -253,6 +255,7 @@ function clearCombatTimers() {
         for(let i=throws.length-1;i>=0;i--) {
             const t=throws[i];
             if(++t.age<30) continue;
+            if(t.fxStyle)emitSkinFx('impact',p,t.fxAngle,{x:t.tx,y:t.ty},t.fxStyle);
             if(t.type==='meepleWalls'){
                 const point={x:t.tx,y:t.ty};
                 temporaryMeepleWalls(point);
@@ -312,11 +315,13 @@ function clearCombatTimers() {
             if(arena){if(!target.safe)match.kills++;objectiveDeath(target);return;}
             if(p.attachment?.target===target)clearAttachment();
             if(realm?.target===target) realm=null;
+            emitSkinFx('death',target);
             recordElimination();
             target.hp = target.maxHp;
             if(target===enemy)resetBotAbility(enemy);
             if(target===enemy) enemy.x = tlbsWorld.width / 2;
             if(target===enemy) enemy.y = 150;
+            if(!match.finished&&!match.nextRound)emitSkinFx('spawn',target);
         }
         if(canCharge && !realm && ultCharge < 100) { ultCharge = Math.min(100,ultCharge+BRAWLERS[current].ultChargeRate*chargeScale); }
     }

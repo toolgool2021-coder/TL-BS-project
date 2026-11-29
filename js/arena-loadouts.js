@@ -195,6 +195,7 @@ function tickInertia(){
     if(t.safe||t.spawnShield||t.altitude||dist(t,p)>43||!visibleTo(p,t))continue;
     if(p.inertiaClock-(p.inertiaHits.get(t)??-100)<34)continue;
     p.inertiaHits.set(t,p.inertiaClock);
+    emitSkinFx('impact',p,p.inertiaHeading,t);
     hitEnemy(Math.round(200+p.inertiaMeter*5),!p.inertiaSuper,t);
  }
 }

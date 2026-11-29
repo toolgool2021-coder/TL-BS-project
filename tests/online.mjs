@@ -80,7 +80,7 @@ const context={
   assert, document:{querySelector:id=>elements[id]},
   window:{}, performance:{now:()=>100},
   requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},
-  BRAWLERS:{Shelly:{speed:4}}, tlbsWorld:{width:2400,height:1800},
+  skinFxDuration:{attack:16}, BRAWLERS:{Shelly:{speed:4}}, tlbsWorld:{width:2400,height:1800},
   arena:{age:100}, bullets:[], moveOnPitch(){}, kickBall:()=>false,
   spawnBullet(){context.bullets.push({});}, writeMatchField:async()=>{}
 };
@@ -93,6 +93,11 @@ assert.equal(latest.frame,2);
 updateSharedGame({host:{matchState:snapshot(3)}},'guest');
 assert.equal(previous.frame,2);
 assert.equal(latest.frame,3);
+const cosmetic={x:.5,y:.5,fighter:'Shelly',skin:2,angle:0,kind:'attack',age:2};
+assert.equal(validFrame({...JSON.parse(snapshot(4)),skinFx:[cosmetic]}),true);
+assert.equal(validFrame({...JSON.parse(snapshot(4)),skinFx:[{...cosmetic,kind:'unknown'}]}),false);
+assert.equal(validFrame({...JSON.parse(snapshot(4)),skinFx:[{...cosmetic,age:16}]}),false);
+assert.equal(validFrame({...JSON.parse(snapshot(4)),skinFx:Array(25).fill(cosmetic)}),false);
 updateSharedGame({},'guest');
 assert.equal(latest.frame,3);
 updateSharedGame({host:{matchState:snapshot(4)}},'guest');

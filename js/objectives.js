@@ -43,6 +43,7 @@ function resetField(){
     const slot=Math.floor(a.slot/2);
     a.homeX=tlbsWorld.width*(slot+1)/4;a.homeY=a.slot%2?65:tlbsWorld.height-65;
     Object.assign(a,{x:a.homeX,y:a.homeY,hp:a.maxHp,out:false,respawn:0,gems:0,cool:45+a.slot*7});
+    emitSkinFx('spawn',a);
  }
  arena.ball={x:tlbsWorld.width/2,y:tlbsWorld.height/2,vx:0,vy:0,lock:0};arena.carrier=null;
  ammo=BRAWLERS[current].maxAmmo;
@@ -52,6 +53,7 @@ function objectiveDeath(a){
  if(a.out || match.finished) return;
  tlbsCrowPoison.delete(a);a.slow=0;
  if(a.safe){finishMatch(a.team===1);return;}
+ emitSkinFx('death',a);
  if(realm && inPlane(a)) realm=null;
  if(a===arena.carrier){arena.ball.x=a.x;arena.ball.y=a.y;arena.carrier=null;}
  for(let i=0;i<a.gems;i++) arena.drops.push({x:a.x+Math.sin(i)*14,y:a.y+Math.cos(i)*14});
@@ -104,7 +106,13 @@ function tickObjective(){
  const chasers=mode==='ball'?ballChasers(A):null;
  for(const a of A.actors) {
    if(a.spawnShield>0)a.spawnShield--;
-   if(a.out){if(a.respawn && --a.respawn===0)Object.assign(a,{out:false,spawnShield:match.mode==='gems'?90:0,hp:a.maxHp,x:a.homeX,y:a.homeY});continue;}
+   if(a.out){
+      if(a.respawn && --a.respawn===0){
+         Object.assign(a,{out:false,spawnShield:match.mode==='gems'?90:0,hp:a.maxHp,x:a.homeX,y:a.homeY});
+         emitSkinFx('spawn',a);
+      }
+      continue;
+   }
    if(a===p)continue;
    tickBotAbility(a);
    if(a.stun>0)continue;

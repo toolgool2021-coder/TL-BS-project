@@ -26,6 +26,8 @@ function duelTurn() {
     bullets.length=0;zones.length=0;throws.length=0;
     p.motion=null;p.altitude=0;superFx=null;pip.active=false;p.isFlying=false;p.scale=1;p.hiddenTicks=0;p.boostTimer=0;p.speedMult=1;p.shield=0;
     ammo=BRAWLERS[current].maxAmmo;match.cooldown=75;
+    emitSkinFx('spawn',p);
+    emitSkinFx('spawn',enemy);
     renderAmmo();
 }
 function setupMatch() {
@@ -83,12 +85,14 @@ function receiveHit(source=enemy,damage=800) {
     if((p.altitude||0)>0 || match.finished || match.nextRound) return;
     p.hp=Math.max(0,p.hp-crowIncomingDamage(source,p.shield>0?Math.round(damage*.3):damage));
     if(p.hp) return;
+    emitSkinFx('death',p);
     clearAttachment();realm=null;
     resetFighterStage();match.deaths++;
     p.hp=p.maxHp;
     p.x=tlbsWorld.width/2; p.y=tlbsWorld.height-65;
     if(match.mode!=='arms' && match.deaths===(match.mode==='custom'?match.limit:3)) finishMatch(false);
     else if(match.mode==='duel') match.nextRound=true;
+    else emitSkinFx('spawn',p);
 }
 function recordElimination() {
     if(match.mode==='training' || match.finished) return;

@@ -1,4 +1,4 @@
-import {hostGame,updateSharedGame} from './room-match.js?v=20261129-release31';
+import {hostGame,updateSharedGame} from './room-match.js?v=20261129-release32';
 import {nickname,saveNickname,loadProfile} from './profile.js';
 const input=document.querySelector('#nickname'), status=document.querySelector('#profile-status'), dialog=document.querySelector('#profile-dialog');
 window.playerNickname=nickname();

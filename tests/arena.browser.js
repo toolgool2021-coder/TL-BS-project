@@ -1284,6 +1284,51 @@
       check(landed.length&&landed.every(t=>Math.abs(t.x-origin.x)<.001&&Math.abs(t.y-origin.y)<.001),fighter+' could not use its targeted super underfoot');
     }
 
+    begin('Meeple');
+    const fxCanvas=document.createElement('canvas');
+    fxCanvas.width=fxCanvas.height=128;
+    const fxBrush=fxCanvas.getContext('2d');
+    const emptyFx=fxCanvas.toDataURL();
+    for(const fighter of Object.keys(BRAWLERS)){
+      const skins=[];
+      for(let skin=0;skin<3;skin++){
+        fxBrush.clearRect(0,0,128,128);
+        drawSkinFx(fxBrush,{fighter,skin,kind:'super',x:64,y:64,age:7,angle:0});
+        check(fxBrush.getTransform().isIdentity,fighter+' leaked skin effect transform');
+        const pixels=fxCanvas.toDataURL();
+        check(pixels!==emptyFx,fighter+' had an invisible skin effect');
+        skins.push(pixels);
+      }
+      check(new Set(skins).size===3,fighter+' skins rendered identical effects');
+    }
+    check(skinFx.some(f=>f.kind==='spawn'&&f.actor===p),'Initial skin spawn missing');
+    selectedSkins.Meeple=2;
+    enemy.x=p.x+80;enemy.y=p.y;
+    attack(0,false);
+    check(skinFx.some(f=>f.kind==='attack'&&f.skin===2),'Selected skin not used for attack');
+    check(bullets.some(b=>b.fxStyle?.skin===2),'Projectile lost its skin');
+    frames(10);
+    check(skinFx.some(f=>f.kind==='impact'&&f.skin===2),'Shot did not emit a skin impact');
+    Object.assign(joyL,{active:true,x:40,y:60,cx:82,cy:60});
+    frames(10);
+    check(skinFx.some(f=>f.kind==='trail'&&canDrawSkinFx(f)),'Movement did not emit a trail');
+    p.hiddenTicks=60;
+    check(!skinFx.some(f=>f.kind==='trail'&&canDrawSkinFx(f)),'Invisible fighter leaked a trail');
+    delete selectedSkins.Meeple;
+    begin('Barley','gems');
+    spawnBarleyBottle(0,30,'fire');
+    frames(32);
+    check(skinFx.some(f=>f.kind==='impact'&&f.fighter==='Barley'),'Lob did not emit a landing effect');
+    const deathX=p.x;
+    objectiveDeath(p);
+    check(skinFx.some(f=>f.kind==='death'&&f.actor===p&&f.x===deathX),'Elimination effect lost the death position');
+    p.respawn=2;
+    frames(3);
+    check(!p.out&&skinFx.some(f=>f.kind==='spawn'&&f.actor===p),'Respawn effect missing');
+    const expired=skinFx.find(f=>f.kind==='death');
+    for(let i=0;i<45;i++)advanceSkinFx();
+    check(!skinFx.includes(expired)&&skinFx.length===0,'Effects did not expire');
+
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
       begin('Shelly', mode);

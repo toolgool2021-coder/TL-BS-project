@@ -321,6 +321,8 @@ function syncSkinMenu(fighter){
     if(!selector.options.length)fighterSkins.forEach((skin,i)=>selector.add(new Option(skin.name,String(i))));
     selector.options[2].textContent=signatureSkinNames[fighter]||fighterSkins[2].name;
     selector.value=String(selectedFighterSkin(fighter));
+    const {name}=skinFxProfile(fighter,Number(selector.value));
+    document.getElementById('skin-effects-description').textContent=name+' · '+['лёгкий след','двойной след','рассеивание частиц'][Number(selector.value)];
     const preview=document.getElementById('char-preview');
     const appearance=fighterAppearance(fighter);
     preview.dataset.skin=selector.value;

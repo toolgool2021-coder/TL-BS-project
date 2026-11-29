@@ -19,6 +19,10 @@ function validFrame(s){
  return s && ['ball','knockout'].includes(s.mode) && typeof s.id==='string' && Number.isFinite(s.aspect)
    && Array.isArray(s.actors) && s.actors.length===6 && s.actors.every(a=>point(a) && Object.hasOwn(BRAWLERS,a.fighter))
    && Array.isArray(s.shots) && s.shots.length<=30 && s.shots.every(point)
+   && (s.skinFx===undefined || (Array.isArray(s.skinFx) && s.skinFx.length<=24 && s.skinFx.every(f=>
+        point(f) && Object.hasOwn(skinFxDuration,f.kind) && Object.hasOwn(BRAWLERS,f.fighter)
+        && Number.isInteger(f.skin) && f.skin>=0 && f.skin<=2 && Number.isFinite(f.angle)
+        && Number.isInteger(f.age) && f.age>=0 && f.age<skinFxDuration[f.kind])))
    && Array.isArray(s.walls) && s.walls.length<=12 && s.walls.every(r=>point(r) && Number.isFinite(r.w) && Number.isFinite(r.h))
    && Array.isArray(s.score) && s.score.length===2 && s.score.every(Number.isFinite) && point(s.ball);
 }
@@ -92,11 +96,18 @@ window.shareMatch=(result=null)=>{
  if(!host || !arena || (!result && performance.now()-lastSent<snapshotInterval))return;
  lastSent=performance.now();
  const point=a=>({x:a.x/tlbsWorld.width,y:a.y/tlbsWorld.height});
+ const effects=realm?[]:skinFx.filter(f=>canDrawSkinFx(f)&&
+   (!f.actor.hiddenTicks||visibleTo(arena.actors[1],f.actor))).slice(-24)
+   .map(({kind,fighter,skin,angle,age,x,y})=>({kind,fighter,skin,angle:+angle.toFixed(3),age,x:+(x/tlbsWorld.width).toFixed(4),y:+(y/tlbsWorld.height).toFixed(4)}));
  const actors=arena.actors.map(a=>({...point(a),hp:a.hp,maxHp:a.maxHp,slow:a.slow>0,stun:a.stun>0,out:a.out || (a===p && !visibleTo(arena.actors[1],p) && p.hiddenTicks>0),fighter:a.fighter,team:a.team,facing:a.facing??-Math.PI/2,phase:a.phase||0,walk:a.walk||0,skin:a===p?selectedFighterSkin(current):0}));
- send('matchState',{...host,frame:++frameSequence,actors,score:arena.score,ball:point(arena.ball),carrier:arena.carrier?.slot??-1,
+ const snapshot={...host,frame:++frameSequence,actors,score:arena.score,ball:point(arena.ball),carrier:arena.carrier?.slot??-1,
    walls:arena.walls.map(w=>({...point(w),w:w.w/tlbsWorld.width,h:w.h/tlbsWorld.height})),
    units:zones.filter(z=>Object.hasOwn(summonStats,z.type)).map(z=>({...point(z),type:z.type,hp:z.hp,age:z.age,angle:z.angle||0,r:z.r/tlbsWorld.width})),
-   shots:bullets.slice(-30).map(point),aspect:tlbsWorld.width/tlbsWorld.height,result});
+   shots:bullets.slice(-30).map(b=>({...point(b),...(b.fxStyle?{...b.fxStyle,angle:Math.atan2(b.vy,b.vx)}:{})})),
+   aspect:tlbsWorld.width/tlbsWorld.height,worldWidth:tlbsWorld.width,result,skinFx:effects};
+ // Leave room under the existing Realtime Database limit for busy matches.
+ while(effects.length&&JSON.stringify(snapshot).length>11600)effects.shift();
+ send('matchState',snapshot);
 };
 window.closeSharedHost=()=>{clearReconnectTimers();if(host){host=null;command=null;send('matchState',null);}};
 function animateGuest(now){
@@ -119,6 +130,11 @@ function paintGuest(progress){
    if(Object.hasOwn(summonStats,u.type) && [u.x,u.y,u.hp,u.age,u.angle,u.r].every(Number.isFinite)){
      drawSummon({...u,x:u.x*w,y:u.y*h,r:Math.max(0,Math.min(w,u.r*w)),maxHp:summonStats[u.type].hp},g);
    }
+ }
+ const cosmeticScale=Math.max(.35,Math.min(1,w/(Number.isFinite(s.worldWidth)&&s.worldWidth>0?s.worldWidth:1200)));
+ const effectTime=progress*snapshotInterval*60/1000;
+ for(const f of s.skinFx||[]){
+   drawSkinFx(g,{...f,x:f.x*w,y:f.y*h,age:f.age+effectTime},cosmeticScale,0);
  }
  g.textAlign='center';g.font='16px sans-serif';
  s.actors.forEach((a,i)=>{
@@ -143,7 +159,11 @@ function paintGuest(progress){
    }
    if(a.stun||a.slow){g.fillStyle='#ffe38b';g.fillText(a.stun?'Оглушён':'Замедлен',x,y+30);}
  });
- g.fillStyle='#fee8a1';for(const b of s.shots){g.beginPath();g.arc(b.x*w,b.y*h,4,0,7);g.fill();}
+ g.fillStyle='#fee8a1';
+ for(const b of s.shots){
+   if(Number.isInteger(b.skin)&&b.skin>=0&&b.skin<=2)drawSkinProjectile(g,b.x*w,b.y*h,b.angle,b.fighter,b.skin,cosmeticScale);
+   g.beginPath();g.arc(b.x*w,b.y*h,4,0,7);g.fill();
+ }
  if(s.mode==='ball'){const a=s.actors[s.carrier]||s.ball;g.fillStyle='white';g.beginPath();g.arc(a.x*w+8,a.y*h,8,0,7);g.fill();}
  document.querySelector('#guest-score').textContent=s.result || objectives[s.mode][0]+' · '+s.score[1]+' : '+s.score[0];
 }
