@@ -1,4 +1,10 @@
 const arenaLoadouts={
+ Rytma:[['Свести метки','Тяжёлый ритм'],['Отдача','Длинное эхо'],
+  ['Передвигает оставленные метки ближе к Ритме.','Следующее возвращение меток наносит больше урона.'],
+  ['Возвращённая метка лечит при попадании.','Последний удар ульты замедляет дольше.']],
+ Inertia:[['Разгон с места','Аварийный тормоз'],['Лёгкий корпус','Длинный след'],
+  ['Добавляет 40 единиц разгона.','Сбрасывает разгон и даёт короткий щит.'],
+  ['Быстрее набирает скорость.','Ульта оставляет след дольше.']],
  Kestrel:[['Боковой манёвр','Отложенный залп'],['Лёгкие импульсы','Четвёртая волна'],
   ['Делает рывок на 95 единиц в направлении прицела.','Следующая атака получает третий импульс.'],
   ['Обычные снаряды летят на 18% быстрее.','Ульта выпускает дополнительную волну.']],
@@ -17,9 +23,9 @@ const arenaLoadouts={
  Meridian:[['Быстрая фокусировка','Резерв мощности'],['Широкий разлом','Быстрый импульс'],
   ['Восстанавливает один заряд атаки.','Следующий луч наносит дополнительно 360 урона.'],
   ['Ульта поражает более широкую область.','Ульта срабатывает на 10 кадров раньше.']],
- Meeple:[['Стены на поле','Задержка хода'],['Точный бросок','Большие клетки'],
-  ['Заряжает следующую атаку. Бросок через укрытие создаёт квадрат стен на три секунды.','Следующий самонаводящийся снаряд замедляет цель.'],
-  ['Доводка выстрела ограничена 18° вместо 12°.','Клетки ульты покрывают большую область.']],
+ Meeple:[['Стены на поле','Задержка хода'],['Сквозной удар','Ускоренный ход'],
+  ['Заряжает следующую атаку. Бросок через укрытие создаёт квадрат стен на три секунды.','На короткое время оглушает ближайших врагов. При низком здоровье эффект дольше.'],
+  ['Выстрелы, прошедшие сквозь стену в поле, наносят на 25% больше урона.','В поле ульты союзники перезаряжаются на 20% быстрее.']],
  Sam:[['Разминка','Поднять перчатки'],['Обратный удар','Тяжёлая рукавица'],
   ['Ускоряет Сэма на две секунды.','Возвращает рукавицу раньше и восстанавливает 500 здоровья.'],
   ['Возвращающаяся рукавица наносит больше урона.','Попадания рукавицей замедляют цель.']],
@@ -76,6 +82,15 @@ function arenaGadget(second,angle){
  };
  const shield=()=>{p.shield=Math.max(p.shield,90);return true;};
  switch(current){
+    case 'Rytma':
+      if(second)return armed();
+      if(!p.rytmaMarks.length)return false;
+      p.rytmaMarks=p.rytmaMarks.map(mark=>({x:(mark.x+p.x)/2,y:(mark.y+p.y)/2}));
+      return true;
+    case 'Inertia':
+      if(second){p.inertiaMeter=0;return shield();}
+      if(p.inertiaMeter>=100)return false;
+      p.inertiaMeter=Math.min(100,p.inertiaMeter+40);return true;
     case 'Kestrel':
       if(second)return armed();
       for(let i=0;i<19;i++)moveOnPitch(p,Math.cos(angle)*5,Math.sin(angle)*5);
@@ -103,7 +118,13 @@ function arenaGadget(second,angle){
       if(ammo>=BRAWLERS.Meridian.maxAmmo)return false;
       ammo=Math.min(BRAWLERS.Meridian.maxAmmo,ammo+1);return true;
     case 'Meeple':
-      if(second)return armed();
+      if(second){
+         const targets=combatTargets().filter(t=>!t.safe&&!t.spawnShield&&!t.altitude&&dist(t,p)<=110&&visibleTo(p,t));
+         if(!targets.length)return false;
+         const stun=Math.round(24+40*(1-p.hp/p.maxHp));
+         for(const t of targets)t.stun=Math.max(t.stun||0,stun);
+         return true;
+      }
       if(p.meepleWallArmed)return false;
       p.meepleWallArmed=true;
       return true;
@@ -143,4 +164,29 @@ function steerMeepleShot(shot){
  if(Math.abs(turn)>.002)shot.meepleGlow=8;
  shot.vx=Math.cos(heading+turn)*speed;
  shot.vy=Math.sin(heading+turn)*speed;
+}
+
+
+function meepleRuleAt(point){
+ return zones.find(zone=>zone.type==='meepleRule'&&dist(zone,point)<=zone.r);
+}
+
+function tickInertia(){
+ if(current!=='Inertia'||p.out)return;
+ p.inertiaClock++;
+ const moving=Math.hypot(p.botVx||0,p.botVy||0)>2;
+ p.inertiaMeter=Math.max(0,Math.min(100,p.inertiaMeter+(moving?(arenaPassive('Inertia',0)?3.4:2.5):-7)));
+ if(p.inertiaSuper>0){
+    if(moving&&p.inertiaSuper%12===0){
+       zones.push({x:p.x,y:p.y,type:'fire',r:34,life:30,damage:125,isUlt:true});
+    }
+    p.inertiaSuper--;
+ }
+ if(!moving||p.inertiaMeter<35)return;
+ for(const t of combatTargets()){
+    if(t.safe||t.spawnShield||t.altitude||dist(t,p)>43||!visibleTo(p,t))continue;
+    if(p.inertiaClock-(p.inertiaHits.get(t)??-100)<34)continue;
+    p.inertiaHits.set(t,p.inertiaClock);
+    hitEnemy(Math.round(200+p.inertiaMeter*5),!p.inertiaSuper,t);
+ }
 }

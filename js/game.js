@@ -690,6 +690,7 @@ function tlbsMiniMap(){
         if(match.finished) return;
         for(const key of ['frankGuard','frankRage','gadgetFlash','bonnieReload','surgeOverdrive','rapidLoad'])if(p[key]>0)p[key]--;
         tickTemporaryWalls();
+        if(current==='Pearl'&&!p.out)p.pearlHeat=Math.min(1,p.pearlHeat+.003);
         tickCrowPoison();
         for(const t of [enemy,...trainingTargets])if(t.slow>0)t.slow--;
         if(p.gadgetCooldown>0)p.gadgetCooldown--;if(p.candyReload>0)p.candyReload--;if(p.candyDamage>0)p.candyDamage--;
@@ -721,7 +722,7 @@ function tlbsMiniMap(){
             const runningMax=current==='Max'&&p.passiveChoice==='0'&&Math.hypot(p.botVx||0,p.botVy||0)>1;
             const woundedBull=current==='Bull'&&p.passiveChoice==='0'&&p.hp<p.maxHp*.4;
             const reloadRate=p.candyReload>0||p.bonnieReload>0&&!p.bonnieOnFoot||runningMax||woundedBull||p.rapidLoad>0||(current==='Cordelius'&&realm&&p.passiveChoice==='0')?22:16.6;
-            ammo=Math.min(maxAmmo,ammo+reloadRate/BRAWLERS[current].reload);
+            ammo=Math.min(maxAmmo,ammo+reloadRate*(meepleRuleAt(p)?.fastReload?1.2:1)/BRAWLERS[current].reload);
         }
         if(p.boostTimer > 0) { p.boostTimer--; if(p.boostTimer <= 0) p.speedMult = 1; }
         if(p.shield > 0) p.shield--;if(current==='Griff'&&p.passiveChoice==='1'&&!p.out){p.griffHeal=(p.griffHeal||0)+1;if(p.griffHeal>=120){p.griffHeal=0;p.hp=Math.min(p.maxHp,p.hp+(p.maxHp-p.hp)*.15);}}
@@ -749,6 +750,7 @@ function tlbsMiniMap(){
         }
         if((arena?.walls.length||tlbsMapWalls.length) && !p.isFlying){const dx=p.x-startX,dy=p.y-startY;p.x=startX;p.y=startY;moveOnPitch(p,dx,dy);}
         p.botVx=p.x-startX;p.botVy=p.y-startY;
+        tickInertia();
         for(let i=bullets.length-1;i>=0;i--){ const b=bullets[i]; 
             if(b.meepleTurn){
                 if(b.meepleGlow>0)b.meepleGlow--;
@@ -791,7 +793,10 @@ function tlbsMiniMap(){
                 }
                 if(b.special==='bounce'||b.special==='bubble')bounceCombatShot(b);
             }
-            if(b.special!=='griffNote'&&insideCover(b.x,b.y)){if(b.blast){b.x-=b.vx;b.y-=b.vy;botRocketImpact(b);}if(b.special==='Spike'||b.wallSplit){b.x-=b.vx;b.y-=b.vy;if(b.wallSplit)splitSurge(b);else burstSpike(b);}bullets.splice(i,1);continue;}
+            const inCover=b.special!=='griffNote'&&insideCover(b.x,b.y);
+            const rule=inCover&&(b.special!=='hostile')&&(!b.owner||b.owner===p||(arena&&b.owner.team===p.team))?meepleRuleAt(b):null;
+            if(rule?.pierceBonus&&!b.ruleBoost&&b.owner!==enemy){b.ruleBoost=true;b.damage=Math.round((b.damage||400)*1.25);}
+            if(inCover&&!rule){if(b.blast){b.x-=b.vx;b.y-=b.vy;botRocketImpact(b);}if(b.special==='Spike'||b.wallSplit){b.x-=b.vx;b.y-=b.vy;if(b.wallSplit)splitSurge(b);else burstSpike(b);}bullets.splice(i,1);continue;}
             if(b.special==='hostile' || b.special==='teamShot'){
                 const unit=hostileSummons(b.owner||enemy).find(z=>dist(z,b)<20);
                 if(unit){strikeSummon(unit,b.damage||(b.special==='hostile'?800:550));botRocketImpact(b);bullets.splice(i,1);continue;}
@@ -817,6 +822,7 @@ function tlbsMiniMap(){
             if (!target) continue;
             if(originalFighters[b.special]&&!target.spawnShield&&!target.altitude){
                 const distance=Math.hypot(b.x-b.originX,b.y-b.originY);
+                if(b.rytmaHeal&&current==='Rytma'&&!p.out&&!target.safe)p.hp=Math.min(p.maxHp,p.hp+160);
                 if(b.special==='Basalt'&&!target.safe&&distance<105)target.slow=Math.max(target.slow||0,b.originalSlow||45);
                 if(b.originalSlow&&b.special!=='Basalt'&&!target.safe)target.slow=Math.max(target.slow||0,b.originalSlow);
                 if(b.special==='Lumen'&&current==='Lumen'&&!p.out&&!target.safe)p.hp=Math.min(p.maxHp,p.hp+(b.lumenHeal||220));
@@ -903,7 +909,7 @@ function tlbsMiniMap(){
                     continue;
                 }
             }
-            if(b.special==='bubble'||b.special==='bounce'||b.special==='Meridian')(b.visited ||= []).push(target);
+            if(b.special==='bubble'||b.special==='bounce'||b.special==='Meridian'||b.rytmaRecall)(b.visited ||= []).push(target);
             else bullets.splice(i,1);
         }
         for(let i=zones.length-1;i>=0;i--){ const z=zones[i]; 
@@ -1110,6 +1116,11 @@ function tlbsMiniMap(){
             const score=match.mode==='arms'?'Боец '+Math.min(match.order.length,1+Math.floor(match.kills/2))+'/'+match.order.length+' · '+match.kills+'/'+(2*match.order.length):match.kills+' : '+match.deaths;
             ctx.fillText(score,tlbsCamera.x+arenaView().width/2,tlbsCamera.y+75);ctx.restore();
         }
+        if(current==='Rytma')for(const mark of p.rytmaMarks){
+            if(!inViewport(mark.x,mark.y,18))continue;
+            ctx.save();ctx.strokeStyle='#ffd6e6';ctx.lineWidth=3;
+            ctx.beginPath();ctx.arc(mark.x,mark.y,10,0,Math.PI*2);ctx.stroke();ctx.restore();
+        }
         paintTeamHUD();
         if(p.hiddenTicks){ctx.save();ctx.fillStyle='white';ctx.textAlign='center';ctx.fillText('Скрыт · '+Math.ceil(p.hiddenTicks/60)+' с',localPose.x,localPose.y+65);ctx.restore();}
         if(match.mode==='gems')drawGemActors();
@@ -1135,6 +1146,11 @@ function tlbsMiniMap(){
         }
         zones.forEach(z => {
             if(!inViewport(z.x,z.y,Math.max(0,z.r||0)+70))return;
+            if(z.type==='meepleRule'){
+                ctx.save();ctx.fillStyle='#c87ce640';ctx.strokeStyle='#f6c9ff';ctx.lineWidth=3;ctx.setLineDash([9,7]);
+                ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+                return;
+            }
             if(z.type==='originalPulse'){
                 ctx.save();ctx.strokeStyle='#ffe198';ctx.lineWidth=3;ctx.setLineDash([7,5]);
                 ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);ctx.stroke();ctx.restore();

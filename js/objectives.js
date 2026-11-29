@@ -139,7 +139,7 @@ function tickObjective(){
      if(teammate)kickBall(a,Math.atan2(teammate.y-a.y,teammate.x-a.x));
      else if(d<110)kickBall(a,goalAngle);
    }
-   a.cool--;
+   a.cool-=a.team===p.team&&meepleRuleAt(a)?.fastReload?1.2:1;
    if(botTryAbility(a,target,'teamShot',a.cool)){a.cool=55;continue;}
    if(a.cool<=0&&dist(a,target)<weapon.range&&visibleTo(a,target)){
      a.cool=botFire(a,target,'teamShot');

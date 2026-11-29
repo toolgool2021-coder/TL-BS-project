@@ -1070,7 +1070,7 @@
 
     begin('Meeple');
     useUltimate(0);
-    check(zones.length===3&&zones[0].life<zones[1].life&&zones[1].life<zones[2].life,'Meeple grid did not stagger');
+    check(zones.length===1&&zones[0].type==='meepleRule','Meeple did not create a projectile field');
     begin('Sam');
     useUltimate(0);
     check(bullets[0].returnDamage===1350,'Sam did not launch his returning gauntlet');
@@ -1094,6 +1094,8 @@
       begin(fighter);
       p.gadgetChoice=choice;p.hp=p.maxHp-1800;ammo=1;ultCharge=0;
       if(fighter==='Sam'&&choice==='1')useUltimate(0);
+      if(fighter==='Rytma'&&choice==='0')p.rytmaMarks=[{x:p.x+80,y:p.y}];
+      if(fighter==='Meeple'&&choice==='1')enemy.x=p.x+80;
       tlbsUseGadget(0);
       check(p.gadgetUses===2,fighter+' gadget '+choice+' could not activate');
     }
@@ -1127,7 +1129,7 @@
     check(!document.querySelector('#skin-preview').hidden,'Signature skin did not show its rendered model');
     drawFrame();
 
-    for(const [passive,limit] of [['0',18],['1',12]]){
+    for(const [passive,limit] of [['0',12],['1',12]]){
       begin('Meeple');
       p.passiveChoice=passive;
       trainingTargets=[];
@@ -1152,6 +1154,47 @@
     check(vertical.join(',')==='499,498,497','Vertical movement skipped render positions');
     const respawn={x:500,y:300,altitude:0};
     check(interpolatePlayer(previous,respawn,.5)===respawn,'Respawn interpolated across the map');
+
+    begin('Meeple');
+    p.passiveChoice='0';
+    enemy.x=p.x+295;
+    const ruleHp=enemy.hp;
+    tlbsMapWalls.push({x:p.x+220,y:p.y-50,w:22,h:100});
+    useUltimate(0);
+    attack(0,false);
+    frames(26);
+    check(enemy.hp===ruleHp-1163,'Meeple field did not grant the cover bonus');
+    begin('Meeple');
+    p.passiveChoice='1';
+    const initialAmmo=ammo=0;
+    zones.push({x:p.x,y:p.y,type:'meepleRule',r:150,life:300,fastReload:true});
+    frames(10);
+    check(ammo-initialAmmo>9*16.6/BRAWLERS.Meeple.reload,'Meeple field did not accelerate reload');
+    begin('Rytma');
+    attack(0,false);attack(.1,false);
+    check(p.rytmaMarks.length===2,'Rytma did not place two marks');
+    attack(0,false);
+    check(!p.rytmaMarks.length&&bullets.filter(b=>b.rytmaRecall).length===2,'Rytma did not recall both marks');
+    useUltimate(0);
+    check(zones.length===3&&zones[2].r>zones[1].r&&zones[1].r>zones[0].r,'Rytma rings did not expand');
+    begin('Inertia');
+    Object.assign(enemy,{x:p.x+30,y:p.y});
+    p.inertiaMeter=60;p.botVx=4;
+    const beforeRam=enemy.hp;
+    tickInertia();tickInertia();
+    check(enemy.hp<beforeRam&&enemy.hp>beforeRam-600,'Inertia did not ram with a hit cooldown');
+    const afterRam=enemy.hp;
+    p.botVx=0;
+    for(let i=0;i<40;i++)tickInertia();
+    check(enemy.hp===afterRam,'Inertia damaged a target while standing still');
+
+    begin('Bull');
+    ultCharge=100;updateUI();
+    const bullHalfStart=p.x;
+    enemy.x=p.x+156;
+    attack(0,true,21);
+    frames(36);
+    check(p.x===bullHalfStart+156&&enemy.slow>0,'Bull variable charge or landing slow failed');
 
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
@@ -1238,7 +1281,7 @@
       check(gameActive && !match.finished, mode + ' failed to restart');
     }
     report.textContent = 'PASS ' + Object.keys(BRAWLERS).length + ' attack and super activation scenarios, ' +
-      modes.length + ' mode lifecycle scenarios, Canvas, 104 gadget activations and expanded star power scenarios, five Chester variants, Bo, Griff, Bonnie, Crow, Bea, Fang, Piper and Frank regressions, bot difficulty, dodge, blast, pathfinding, super charge, gadget cooldown and respawn, offscreen rendering and HUD mutations';
+      modes.length + ' mode lifecycle scenarios, Canvas, 108 gadget activations and expanded star power scenarios, five Chester variants, Bo, Griff, Bonnie, Crow, Bea, Fang, Piper and Frank regressions, bot difficulty, dodge, blast, pathfinding, super charge, gadget cooldown and respawn, offscreen rendering and HUD mutations';
   } catch (error) {
     report.textContent = 'FAIL ' + error.stack;
   }

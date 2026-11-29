@@ -31,10 +31,12 @@ const originalFighters={
     Lumen:{name:'Люмен',color:'#e9c46d',hp:6500,reload:1250,speed:4.2,shot:{speed:13,life:29,spread:0,count:1},damage:880,super:'restore',description:'Попадания лечат Люмена. Ульта ставит лечебное поле для команды.'},
     Vortex:{name:'Вихрь',color:'#ac91fa',hp:6100,reload:1350,speed:4.3,shot:{speed:14,life:28,spread:.20,count:3},damage:395,super:'well',description:'Атака стягивает цели к точке попадания. Ульта создаёт воронку.'},
     Ember:{name:'Искра',color:'#ff775b',hp:5800,reload:1280,speed:4.4,shot:{speed:16,life:30,spread:.15,count:2},damage:550,super:'flare',description:'Снаряды обжигают рядом с точкой попадания. Ульта оставляет горящую область.'},
-    Meeple:{name:'Мипл',color:'#f4a5d0',hp:6100,reload:1460,speed:4.1,shot:{speed:13,life:36,spread:0,count:1},damage:930,super:'grid',description:'Ульта расставляет три клетки, которые взрываются по очереди.'},
+    Meeple:{name:'Мипл',color:'#f4a5d0',hp:6100,reload:1460,speed:4.1,shot:{speed:13,life:36,spread:0,count:1},damage:930,super:'rules',description:'Ульта создаёт поле, в котором союзные выстрелы могут проходить сквозь укрытия.'},
     Sam:{name:'Сэм',color:'#fab477',hp:9900,reload:1060,speed:4.4,shot:{speed:15,life:11,spread:.16,count:2},damage:610,super:'gauntlet',description:'Ульта запускает рукавицу, которая летит обратно и может попасть дважды.'},
     Pearl:{name:'Перл',color:'#f5d590',hp:8100,reload:1550,speed:3.9,shot:{speed:14,life:29,spread:.29,count:5},damage:280,super:'oven',description:'Ульта после разогрева даёт две волны вокруг Перл.'},
     Byron:{name:'Байрон',color:'#80d288',hp:5100,reload:1420,speed:4.2,shot:{speed:17,life:38,spread:0,count:1},damage:760,super:'tonic',description:'Обычный выстрел лечит союзника или ранит врага. Ульта лечит и наносит урон в выбранной зоне.'},
+    Rytma:{name:'Ритма',color:'#fca7ba',hp:6450,reload:1320,speed:4.2,shot:{speed:16,life:26,spread:0,count:1},damage:870,super:'beats',description:'Ставит две метки бросками. Третий удар возвращает их. Ульта создаёт три удара по прямой, с растущим радиусом.'},
+    Inertia:{name:'Инерт',color:'#f5a95e',hp:8100,reload:1490,speed:3.9,shot:{speed:12,life:18,spread:.2,count:2},damage:380,super:'afterburn',description:'Разгоняется на ходу и наносит урон при столкновении. Во время ульты оставляет короткий след.'},
     Meridian:{name:'Меридиан',color:'#72dfbf',hp:5650,reload:1530,speed:4.1,shot:{speed:21,life:33,spread:0,count:1},damage:1040,super:'pulse',description:'Луч пробивает врагов. Ульта бьёт по выбранной точке после короткой задержки.'}
 };
 for(const [id,fighter] of Object.entries(originalFighters)){
@@ -46,8 +48,18 @@ function originalSuper(angle){
     const shape=combatShape(true);
     const point=destination(angle,shape.range);
     switch(fighter.super){
-        case 'grid':
-            for(let i=0;i<3;i++)zones.push({...destination(angle,110+i*115),type:'originalPulse',r:shape.radius,life:14+i*11,damage:980});
+        case 'rules':
+            zones.push({...point,type:'meepleRule',r:shape.radius,life:300,fastReload:arenaPassive('Meeple',1),pierceBonus:arenaPassive('Meeple',0)});
+            break;
+        case 'beats':
+            for(let i=0;i<3;i++){
+                zones.push({...destination(angle,85+i*105),type:'originalPulse',r:48+i*24,life:12+i*13,
+                    damage:680+i*240,slow:i===2?(arenaPassive('Rytma',1)?125:80):0});
+            }
+            break;
+        case 'afterburn':
+            p.inertiaSuper=arenaPassive('Inertia',1)?270:210;
+            p.inertiaMeter=Math.max(p.inertiaMeter,55);
             break;
         case 'gauntlet':
             spawnBullet(angle,14,56,true,9,'griffNote');
@@ -90,6 +102,23 @@ function originalSuper(angle){
     }
 }
 function rosterAttack(angle) {
+    if(current==='Rytma'){
+        if(p.rytmaMarks.length<2){
+            const point=destination(angle,320);
+            p.rytmaMarks.push(point);
+            spawnBullet(angle,16,21,false,7,'Rytma');
+            bullets.at(-1).damage=870;
+        }else{
+            for(const mark of p.rytmaMarks){
+                const range=dist(mark,p);
+                if(range<12)continue;
+                spawnBullet(Math.atan2(p.y-mark.y,p.x-mark.x),18,Math.ceil(range/18)+1,false,8,'Rytma',mark);
+                Object.assign(bullets.at(-1),{damage:p.arenaGadgetArmed?1490:1160,rytmaRecall:true,rytmaHeal:arenaPassive('Rytma',0)});
+            }
+            p.rytmaMarks=[];p.arenaGadgetArmed=false;
+        }
+        return;
+    }
     if(current==='Meeple'&&p.meepleWallArmed){
         spawnBarleyBottle(angle,combatShape(false).range,'meepleWalls',false);
         const shot=throws.at(-1),point=meepleWallCenter({x:shot.tx,y:shot.ty});
@@ -183,7 +212,8 @@ function rosterAttack(angle) {
         if(originalFighters[current]){
             const shot=bullets.at(-1),armed=p.arenaGadgetArmed;
             shot.damage=originalFighters[current].damage;
-            if(current==='Meeple'){shot.meepleTurn=true;shot.meepleBudget=(arenaPassive('Meeple',0)?18:12)*Math.PI/180;shot.meepleCone=shot.meepleBudget+.23;if(armed)shot.originalSlow=75;}
+            if(current==='Pearl')shot.damage=Math.round(shot.damage*(1+p.pearlHeat*.42));
+            if(current==='Meeple'){shot.meepleTurn=true;shot.meepleBudget=12*Math.PI/180;shot.meepleCone=shot.meepleBudget+.23;if(armed)shot.originalSlow=75;}
             if(current==='Basalt'&&arenaPassive('Basalt',1))shot.originalSlow=85;
             if(current==='Vortex'&&armed)shot.originalSlow=90;
             if(current==='Lumen')shot.lumenHeal=(arenaPassive('Lumen',1)?320:220)+(armed?350:0);
@@ -202,6 +232,7 @@ function rosterAttack(angle) {
         if(current==='Bea'){bullets[bullets.length-1].charged=Boolean(p.beeCharge);p.beeCharge=false;}
     }
     if(current==='Gale')p.galeFrost=false;
+    if(current==='Pearl')p.pearlHeat=Math.max(0,p.pearlHeat-.28);
     if(originalFighters[current])p.arenaGadgetArmed=false;
     if(current==='Emz')p.emzDense=false;
     if(current==='Colette')p.coletteHeavy=false;

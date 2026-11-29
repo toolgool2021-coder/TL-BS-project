@@ -27,7 +27,7 @@ const superAimData={
 };
 function variableAim(superMove){
  return ['Dynamike','Barley'].includes(current)||(!superMove&&(current==='Tick'||(current==='Meeple'&&p.meepleWallArmed)))
-   ||(superMove&&['Kit','Edgar','Piper'].includes(current));
+   ||(superMove&&['Kit','Edgar','Piper','Bull'].includes(current));
 }
 function combatShape(superMove){
  if(arena?.carrier===p)return ray(8,50,8);
@@ -46,7 +46,9 @@ function combatShape(superMove){
  if(superMove && current==='Chester')return [landing(220,80),fan(235,.45),ray(12,35,8),ring(120),ring(24)][p.jackpot||0];
  if(superMove&&originalFighters[current]){
    switch(originalFighters[current].super){
-     case 'grid':return landing(340,arenaPassive('Meeple',1)?68:52);
+     case 'rules':return landing(335,150);
+     case 'beats':return landing(295,96);
+     case 'afterburn':return ring(52);
      case 'gauntlet':return ray(14,26,9);
      case 'oven':return ring(arenaPassive('Pearl',0)?185:155);
      case 'tonic':return landing(315,arenaPassive('Byron',1)?125:95);
@@ -122,9 +124,9 @@ function drawAim(angle,superMove){
    ctx.strokeStyle=ctx.fillStyle;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(end.x,end.y);ctx.stroke();
    ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(end.x,end.y,s.radius,0,Math.PI*2);ctx.stroke();
  }else if(s.kind==='jump'||s.kind==='landing'){
-   const grid=superMove&&current==='Meeple';
+   const grid=superMove&&current==='Rytma';
    for(const [index,offset] of (grid?[0,0,0]:s.offsets).entries()){
-     const range=grid?110+index*115:s.range;
+     const range=grid?85+index*105:s.range;
      const a=angle+offset;
      let end=s.kind==='jump'&&['Edgar','Piper','Kit','Bonnie'].includes(current)?jumpDestination(a,range):destination(a,range);
      if(s.walls)end=meepleWallCenter(end);
@@ -139,7 +141,7 @@ function drawAim(angle,superMove){
        }
        continue;
      }
-     ctx.beginPath();ctx.arc(end.x,end.y,s.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+     ctx.beginPath();ctx.arc(end.x,end.y,grid?48+index*24:s.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
      ctx.fillStyle=superMove?'#ffe482':'#fff';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(String(index+1),end.x,end.y+5);ctx.fillStyle=superMove?'rgba(255,212,88,.27)':'rgba(255,255,255,.23)';
    }
  }else{

@@ -219,7 +219,7 @@ function clearCombatTimers() {
             case 'Crow': case 'Stu': case 'Bull': case 'Darryl': case 'El_Primo': {
                 const travel={Crow:[300,32],Stu:[200,13],Bull:[312,32],Darryl:[312,28],El_Primo:[250,30]};
                 const [baseDistance,total]=travel[current];
-                const distance=current==='Stu'?combatShape(true).range:baseDistance;
+                const distance=['Stu','Bull'].includes(current)?combatShape(true).range:baseDistance;
                 if((current==='Bull'&&p.passiveChoice==='1')||(current==='Darryl'&&p.passiveChoice==='0'))p.shield=Math.max(p.shield,total);
                 p.motion={fighter:current,x:p.x,y:p.y,dx:Math.cos(angle)*distance,dy:Math.sin(angle)*distance,total,age:0,hits:new Set(),radius:current==='El_Primo'?combatShape(true).radius:undefined};
                 if(current==='Darryl')p.motion.roll={x:Math.cos(angle),y:Math.sin(angle)};
@@ -252,7 +252,9 @@ function clearCombatTimers() {
             const t=throws[i];
             if(++t.age<30) continue;
             if(t.type==='meepleWalls'){
-                temporaryMeepleWalls({x:t.tx,y:t.ty});
+                const point={x:t.tx,y:t.ty};
+                temporaryMeepleWalls(point);
+                for(const target of combatTargets())if(dist(target,point)<=46)hitEnemy(560,false,target);
                 throws.splice(i,1);continue;
             }
             if(t.type==='boMine') {
@@ -347,6 +349,9 @@ function advanceSuperMotion(){
         }
     }
     if(progress===1){
+        if(m.fighter==='Bull')for(const t of combatTargets()){
+            if(!t.safe&&!t.spawnShield&&!t.altitude&&dist(t,p)<=70)t.slow=Math.max(t.slow||0,65);
+        }
         if(m.fighter==='Stu'&&p.passiveChoice==='1'&&!p.out)p.hp=Math.min(p.maxHp,p.hp+500);
         if(m.fighter==='El_Primo'&&p.passiveChoice==='1'&&!p.out)p.hp=Math.min(p.maxHp,p.hp+650);
         if(m.fighter==='Crow') for(let n=0;n<12;n++) spawnBullet(n*Math.PI/6,10,22,true,4,'poison');
