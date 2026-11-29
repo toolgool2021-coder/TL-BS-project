@@ -14,7 +14,7 @@ for(const file of files('js/').filter(p=>!['js/firebase.js','js/online.js','js/p
 const game=read('js/game.js');
 const preamble=game.slice(0,game.indexOf('    let superFx='));
 assert(preamble.includes('function tlbsConfigureMap'),'Missing map configuration');
-const runtime={touchControls:false,canvas:{width:800,height:600},p:{x:1150,y:870},document:{getElementById:()=>null}};
+const runtime={arenaLoadouts:{},touchControls:false,canvas:{width:800,height:600},p:{x:1150,y:870},document:{getElementById:()=>null}};
 runInNewContext(preamble+`
 tlbsConfigureMap('duel'); if(tlbsWorld.width!==1200||tlbsWorld.height!==1200)throw Error('Wrong duel size');
 tlbsConfigureMap('training');if(tlbsWorld.width!==2400||tlbsWorld.height!==1800)throw Error('Wrong standard size');

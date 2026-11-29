@@ -10,6 +10,7 @@ function playerMaxHp(){
 const botTrio=['Shelly','Colt','Brock'];
 let playerTrio=[];
 function duelTurn() {
+    tickTemporaryWalls(true);
     clearAttachment();enemy.stun=0;enemy.slow=0;tlbsCrowPoison.clear();
     resetFighterStage();match.nextRound=false;
     current=playerTrio[match.deaths];

@@ -849,7 +849,6 @@
     for(const fighter of Object.keys(BRAWLERS)){
       begin(fighter);
       check(document.querySelector('#skin-choice').options.length===3,fighter+' is missing skins');
-      if(originalFighters[fighter])continue;
       check(tlbsLoadouts[fighter]?.every(choices=>choices.length===2)
         && tlbsAbilityDescriptions[fighter]?.every(choices=>choices.length===2), fighter+' is missing a loadout');
       updateUI();
@@ -1091,6 +1090,34 @@
     touchControls=false;
     check(arenaZoom()===1,'Desktop zoom changed');
 
+    for(const fighter of Object.keys(originalFighters))for(const choice of ['0','1']){
+      begin(fighter);
+      p.gadgetChoice=choice;p.hp=p.maxHp-1800;ammo=1;ultCharge=0;
+      if(fighter==='Sam'&&choice==='1')useUltimate(0);
+      tlbsUseGadget(0);
+      check(p.gadgetUses===2,fighter+' gadget '+choice+' could not activate');
+    }
+    begin('Meeple');
+    enemy.x=p.x+160;enemy.y=p.y+48;
+    p.passiveChoice='0';
+    attack(0,false);
+    frames(6);
+    check(bullets.some(b=>b.special==='Meeple'&&b.vy>1),'Meeple shot did not steer toward the target');
+    begin('Meeple');
+    tlbsUseGadget(0);
+    const temporary=tlbsMapWalls.filter(w=>w.temporary);
+    check(temporary.length===2&&insideCover(temporary[0].x+5,temporary[0].y+5),'Meeple walls did not block movement');
+    frames(183);
+    check(!tlbsMapWalls.some(w=>w.temporary),'Meeple walls did not expire');
+    for(const fighter of Object.keys(BRAWLERS)){
+      check(typeof signatureSkinNames[fighter]==='string'&&fighterAppearance(fighter,2).signature,fighter+' has no model skin');
+    }
+    begin('Meeple');
+    const signatureSelector=document.querySelector('#skin-choice');
+    signatureSelector.value='2';signatureSelector.dispatchEvent(new Event('change'));
+    check(!document.querySelector('#skin-preview').hidden,'Signature skin did not show its rendered model');
+    drawFrame();
+
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
       begin('Shelly', mode);
@@ -1176,7 +1203,7 @@
       check(gameActive && !match.finished, mode + ' failed to restart');
     }
     report.textContent = 'PASS ' + Object.keys(BRAWLERS).length + ' attack and super activation scenarios, ' +
-      modes.length + ' mode lifecycle scenarios, Canvas, 84 gadget activations and expanded star power scenarios, five Chester variants, Bo, Griff, Bonnie, Crow, Bea, Fang, Piper and Frank regressions, bot difficulty, dodge, blast, pathfinding, super charge, gadget cooldown and respawn, offscreen rendering and HUD mutations';
+      modes.length + ' mode lifecycle scenarios, Canvas, 104 gadget activations and expanded star power scenarios, five Chester variants, Bo, Griff, Bonnie, Crow, Bea, Fang, Piper and Frank regressions, bot difficulty, dodge, blast, pathfinding, super charge, gadget cooldown and respawn, offscreen rendering and HUD mutations';
   } catch (error) {
     report.textContent = 'FAIL ' + error.stack;
   }

@@ -70,11 +70,28 @@ function drawSummon(z,brush=ctx){
 function drawCombatProjectile(b){
  ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy||0,b.vx||1));
  if(originalFighters[b.special]){
-   ctx.fillStyle=originalFighters[b.special].color;
-   const r=b.size||5;
-   ctx.beginPath();ctx.moveTo(r+5,0);ctx.lineTo(0,-r);ctx.lineTo(-r-6,0);ctx.lineTo(0,r);
-   ctx.closePath();ctx.fill();
-   ctx.strokeStyle='#fff9';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-r,0);ctx.lineTo(r,0);ctx.stroke();
+   ctx.fillStyle=ctx.strokeStyle=originalFighters[b.special].color;
+   ctx.lineWidth=2;
+   switch(b.special){
+     case 'Kestrel':
+       ctx.beginPath();ctx.moveTo(-13,-5);ctx.lineTo(7,0);ctx.lineTo(-13,5);ctx.stroke();break;
+     case 'Basalt':
+       ctx.fillRect(-7,-5,12,9);ctx.fillRect(3,-2,4,4);break;
+     case 'Lumen': case 'Byron':
+       ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.stroke();
+       ctx.fillRect(-3,-1,6,2);ctx.fillRect(-1,-3,2,6);break;
+     case 'Vortex':
+       ctx.beginPath();ctx.arc(0,0,8,.25,5.6);ctx.arc(0,0,3,1,5);ctx.stroke();break;
+     case 'Ember': case 'Pearl':
+       ctx.beginPath();ctx.moveTo(8,0);ctx.quadraticCurveTo(-3,-10,-12,0);
+       ctx.quadraticCurveTo(-1,7,8,0);ctx.fill();break;
+     case 'Meridian':
+       ctx.fillRect(-22,-2,28,4);ctx.fillStyle='#fff';ctx.fillRect(1,-3,9,6);break;
+     case 'Meeple':
+       ctx.fillRect(-5,-5,10,10);ctx.fillStyle='#533354';ctx.fillRect(-2,-2,4,4);break;
+     default:
+       ctx.fillRect(-5,-6,12,12);ctx.fillRect(-10,1,6,5);
+   }
  }else if(b.special==='shoe'){
    ctx.fillStyle='#ec9959';ctx.fillRect(-8,-5,8,8);ctx.fillRect(-2,-1,11,5);ctx.fillStyle='#fff1db';ctx.fillRect(-8,4,18,3);
  }else if(b.special==='Bea'){

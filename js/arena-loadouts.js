@@ -1,0 +1,111 @@
+const arenaLoadouts={
+ Kestrel:[['Боковой манёвр','Отложенный залп'],['Лёгкие импульсы','Четвёртая волна'],
+  ['Делает рывок на 95 единиц в направлении прицела.','Следующая атака получает третий импульс.'],
+  ['Обычные снаряды летят на 18% быстрее.','Ульта выпускает дополнительную волну.']],
+ Basalt:[['Каменная броня','Сейсмический толчок'],['Длинная броня','Тяжёлые осколки'],
+  ['Даёт щит на полторы секунды.','Создаёт ударную волну вблизи.'],
+  ['Щит ульты действует на секунду дольше.','Обычная атака сильнее замедляет вблизи.']],
+ Lumen:[['Фонарь поддержки','Луч восстановления'],['Дальнее сияние','Подзарядка'],
+  ['Сразу лечит себя и союзников рядом на 660.','Следующее попадание лечит Люмена дополнительно на 350.'],
+  ['Маяк ульты охватывает больший радиус.','Попадание лечит на 320 вместо 220.']],
+ Vortex:[['Обратный поток','Тяжёлое поле'],['Широкая воронка','Сжатие'],
+  ['Отталкивает ближайших противников.','Следующий выстрел замедляет задетых врагов.'],
+  ['Ульта охватывает более широкую область.','Воронка притягивает цели сильнее.']],
+ Ember:[['Запас искр','Огненная завеса'],['Долгое пламя','Вторичное горение'],
+  ['Следующая атака оставляет горящий след при попадании.','Ставит небольшую горящую зону рядом с собой.'],
+  ['Ульта горит на секунду дольше.','Обычный снаряд сильнее обжигает соседнюю цель.']],
+ Meridian:[['Быстрая фокусировка','Резерв мощности'],['Широкий разлом','Быстрый импульс'],
+  ['Восстанавливает один заряд атаки.','Следующий луч наносит дополнительно 360 урона.'],
+  ['Ульта поражает более широкую область.','Ульта срабатывает на 10 кадров раньше.']],
+ Meeple:[['Стены на поле','Задержка хода'],['Точный бросок','Большие клетки'],
+  ['Ставит две стенки перед собой на три секунды.','Следующий самонаводящийся снаряд замедляет цель.'],
+  ['Выстрел сильнее доворачивает к цели.','Клетки ульты покрывают большую область.']],
+ Sam:[['Разминка','Поднять перчатки'],['Обратный удар','Тяжёлая рукавица'],
+  ['Ускоряет Сэма на две секунды.','Возвращает рукавицу раньше и восстанавливает 500 здоровья.'],
+  ['Возвращающаяся рукавица наносит больше урона.','Попадания рукавицей замедляют цель.']],
+ Pearl:[['Теплозащита','Залп из печи'],['Горячий разлёт','Тепловая волна'],
+  ['Даёт щит на полторы секунды.','Следующая атака выпускает семь снарядов.'],
+  ['Вторая волна ульты имеет больший радиус.','Волны ульты наносят больше урона.']],
+ Byron:[['Карманное лекарство','Двойная доза'],['Медицина в пути','Большая колба'],
+  ['Лечит Байрона и союзников рядом на 560.','Следующий выстрел сильнее лечит союзника или ранит врага.'],
+  ['Обычные выстрелы лечат союзников на 950.','Ульта лечит и ранит в большем радиусе.']]
+};
+
+function arenaPassive(fighter,choice){
+ return current===fighter&&p.passiveChoice===String(choice);
+}
+
+function meepleWallPlan(angle){
+ const point=destination(angle,100);
+ const vertical=Math.abs(Math.cos(angle))>=Math.abs(Math.sin(angle));
+ return [-44,44].map(side=>({
+    x:point.x+(vertical?0:side)-(vertical?10:32),
+    y:point.y+(vertical?side:0)-(vertical?32:10),
+    w:vertical?20:64,h:vertical?64:20,temporary:180
+ }));
+}
+function temporaryMeepleWalls(angle){
+ const walls=arena?.walls||tlbsMapWalls;
+ const actors=arena?.actors||[p,...combatTargets()];
+ const valid=meepleWallPlan(angle).filter(w=>w.x>=0&&w.y>=0&&w.x+w.w<=tlbsWorld.width&&w.y+w.h<=tlbsWorld.height
+   &&!walls.some(a=>w.x<a.x+a.w&&w.x+w.w>a.x&&w.y<a.y+a.h&&w.y+w.h>a.y)
+   &&!actors.some(a=>!a.out&&a.x>w.x-20&&a.x<w.x+w.w+20&&a.y>w.y-20&&a.y<w.y+w.h+20)
+   &&(!arena?.ball||!(arena.ball.x>w.x-8&&arena.ball.x<w.x+w.w+8&&arena.ball.y>w.y-8&&arena.ball.y<w.y+w.h+8)));
+ walls.push(...valid);
+ return valid.length>0;
+}
+
+function tickTemporaryWalls(clear=false){
+ const walls=arena?.walls||tlbsMapWalls;
+ for(let i=walls.length-1;i>=0;i--)if(walls[i].temporary&&(clear||--walls[i].temporary===0))walls.splice(i,1);
+}
+
+function arenaGadget(second,angle){
+ const armed=()=>{if(p.arenaGadgetArmed)return false;p.arenaGadgetArmed=true;return true;};
+ const heal=amount=>{
+    const allies=playerAllies().filter(a=>dist(p,a)<=130&&a.hp<a.maxHp);
+    for(const a of allies)a.hp=Math.min(a.maxHp,a.hp+amount);
+    return allies.length>0;
+ };
+ const shield=()=>{p.shield=Math.max(p.shield,90);return true;};
+ switch(current){
+    case 'Kestrel':
+      if(second)return armed();
+      for(let i=0;i<19;i++)moveOnPitch(p,Math.cos(angle)*5,Math.sin(angle)*5);
+      p.x=Math.max(22,Math.min(tlbsWorld.width-22,p.x));p.y=Math.max(22,Math.min(tlbsWorld.height-22,p.y));
+      return true;
+    case 'Basalt':
+      if(!second)return shield();
+      zones.push({x:p.x,y:p.y,type:'originalPulse',r:100,life:8,damage:750,slow:60});
+      return true;
+    case 'Lumen': return second?armed():heal(660);
+    case 'Vortex':
+      if(second)return armed();
+      for(const t of combatTargets()){
+         if(t.safe||t.spawnShield||t.altitude||dist(p,t)>125||!visibleTo(p,t))continue;
+         const a=angleTo(t);for(let i=0;i<6;i++)moveOnPitch(t,Math.cos(a)*8,Math.sin(a)*8);
+         t.x=Math.max(22,Math.min(tlbsWorld.width-22,t.x));t.y=Math.max(22,Math.min(tlbsWorld.height-22,t.y));
+      }
+      return true;
+    case 'Ember':
+      if(!second)return armed();
+      zones.push({...destination(angle,70),type:'fire',r:70,life:90,damage:290,isUlt:true});
+      return true;
+    case 'Meridian':
+      if(second)return armed();
+      if(ammo>=BRAWLERS.Meridian.maxAmmo)return false;
+      ammo=Math.min(BRAWLERS.Meridian.maxAmmo,ammo+1);return true;
+    case 'Meeple':return second?armed():temporaryMeepleWalls(angle);
+    case 'Sam':
+      if(second){
+         const gauntlet=bullets.find(b=>b.returnDamage&&!b.returning);
+         if(!gauntlet)return false;
+         gauntlet.life=Math.min(gauntlet.life,gauntlet.turn);
+         p.hp=Math.min(p.maxHp,p.hp+500);
+      }else{p.speedMult=Math.max(1.35,p.speedMult);p.boostTimer=Math.max(120,p.boostTimer);}
+      return true;
+    case 'Pearl':return second?armed():shield();
+    case 'Byron':return second?armed():heal(560);
+ }
+ return false;
+}

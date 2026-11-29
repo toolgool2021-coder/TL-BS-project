@@ -46,18 +46,20 @@ function combatShape(superMove){
  if(superMove && current==='Chester')return [landing(220,80),fan(235,.45),ray(12,35,8),ring(120),ring(24)][p.jackpot||0];
  if(superMove&&originalFighters[current]){
    switch(originalFighters[current].super){
-     case 'grid':return landing(340,52);
+     case 'grid':return landing(340,arenaPassive('Meeple',1)?68:52);
      case 'gauntlet':return ray(14,26,9);
-     case 'oven':return ring(155);
-     case 'tonic':return landing(315,95);
+     case 'oven':return ring(arenaPassive('Pearl',0)?185:155);
+     case 'tonic':return landing(315,arenaPassive('Byron',1)?125:95);
      case 'salvo':return {...ray(18,37,6,.3),count:3};
      case 'fortify':return ring(125);
-     case 'restore':return landing(190,125);
-     case 'well':return landing(255,105);
+     case 'restore':return landing(190,arenaPassive('Lumen',0)?154:125);
+     case 'well':return landing(255,arenaPassive('Vortex',0)?132:105);
      case 'flare':return landing(280,85);
-     case 'pulse':return landing(335,85);
+     case 'pulse':return landing(335,arenaPassive('Meridian',0)?108:85);
    }
  }
+ if(!superMove&&current==='Kestrel')return {...ray(arenaPassive('Kestrel',0)?22.42:19,31,6,.11),count:p.arenaGadgetArmed?3:2};
+ if(!superMove&&current==='Pearl'&&p.arenaGadgetArmed)return {...ray(14,29,6,.29),count:7};
  if(superMove&&current==='Darryl')return {...superAimData.Darryl,kind:'roll'};
  if(superMove&&current==='Griff')return fan(420,.52);
  if(superMove&&current==='Tara'&&p.passiveChoice==='0')return {...superAimData.Tara,radius:130};

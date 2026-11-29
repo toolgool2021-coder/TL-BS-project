@@ -33,6 +33,7 @@ function initObjective(){
  trainingTargets=actors.filter(a=>a!==enemy && a.team!==0).concat(arena.safes.filter(a=>a.team===1));
 }
 function resetField(){
+ tickTemporaryWalls(true);
  resetFighterStage();tlbsCrowPoison.clear();
  clearAttachment();realm=null;clearCombatTimers();bullets.length=0;zones.length=0;throws.length=0;
  p.motion=null;p.isFlying=false;p.scale=1;p.shield=0;p.hiddenTicks=0;pip.active=false;

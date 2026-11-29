@@ -40,6 +40,10 @@ Object.assign(tlbsAbilityDescriptions,{
  Frank:[['Снимает оглушение и даёт иммунитет на 2 секунды.','Следующий удар молотом притягивает цель и наносит на 35% больше урона.'],['Устранение усиливает удары на 25% на 8 секунд.','Увеличивает запас здоровья на 15%.']]
 });
 const tlbsLoadouts={Nani:[['Отзыв дрона','Защитный контур'],['Сильный контакт','Быстрый полёт']],Tara:[['Импульс карт','Тяжёлая колода'],['Широкое притяжение','Сильный разлом']],Gene:[['Тёплый свет','Свободное движение'],['Лечение при захвате','Усиленные осколки']],Colette:[['Точный расчёт','Плотная обложка'],['Сильное возвращение','Передышка после рывка']],Buzz:[['Запас заряда','Полевой ремонт'],['Дальний захват','Долгая остановка']],Cordelius:[['Липкие споры','Досрочный выход'],['Быстрая подача в тени','Долгая тень']],Bibi:[['Глоток перед боем','Липкий пузырь'],['Свободный шаг','Защитный замах']],Rico:[['Веер отскоков','Восстановление от стены'],['Сильный рикошет','Долгий полёт']],Spike:[['Игольчатое кольцо','Защитная оболочка'],['Частые иглы','Восстановление в зоне']],Darryl:[['Круговой залп','Быстрая подача'],['Защищённый перекат','Сильный таран']],Mortis:[['Дальний выпад','Запас сил'],['После победы','Сильнее стая']],Stu:[['Импульс заряда','Защитный буфер'],['Длинный рывок','Мягкая посадка']],Shelly:[['Плотный залп','Защитная стойка'],['Сдерживающий удар','Ближний бой']],Colt:[['Запасной магазин','Длинная очередь'],['Быстрый ритм','Дальний выстрел']],Brock:[['Тяжёлая ракета','Быстрый отход'],['Быстрая ракета','Широкий взрыв']],Edgar:[['Рывок заряда','Плотный шарф'],['Восстановление за удар','Тяжёлое приземление']],El_Primo:[['Сбить шаг','Выход на ринг'],['Широкий удар','Второй раунд']],Bull:[['Передышка','Резкое торможение'],['Последний резерв','Защита на разгоне']],Poco:[['Лечебный мотив','Чистый аккорд'],['Поддержка волной','Громкий финал']],Sandy:[['Передышка в буре','Тяжёлый песок'],['Песчаный ожог','Широкая буря']],Emz:[['Вытеснение','Плотное облако'],['Обратная подпитка','Липкая аура']],Max:[['Ускорение с места','Запас энергии'],['Бег и перезарядка','Продлённый разгон']],Rosa:[['Передышка у укрытия','Цепкие побеги'],['Долгая защита','Усиленный удар']],Leon:[['Короткое исчезновение','Тормозящий диск'],['Тихий спринт','Восстановление в тени']],Jessie:[['Ремонт на месте','Перегрузка'],['Дальний отскок','Укреплённая турель']],Nita:[['Топот','Защита медведя'],['Быстрые лапы','Взаимная поддержка']],Pam:[['Первая помощь','Частый импульс'],['Расширенная зона','Усиленное лечение']],Bo:[['Общий сигнал','Связующий залп'],['Быстрая готовность','Широкий охват']],Tick:[['Защитный корпус','Широкий разброс'],['Долгий дозор','Усиленный корпус']],Barley:[['Скорая помощь','Липкая смесь'],['Крепкая смесь','Медицинская порция']],Fang:[['Сбить ритм','Защитная стойка'],['Дальний перехват','Второе дыхание']],Kit:[['Тихие лапы','Перевязка'],['Заботливый спутник','Точное приземление']],Gale:[['Обратная тяга','Морозный залп'],['Прижать к стене','Широкий фронт']],Bea:[['Пчелиное поле','Запасной заряд'],['Быстрое жало','Вязкий рой']],Bonnie:[['Быстрая подача','Расчистка'],['Дальний прыжок','Полевой ремонт']],Surge:[['Форсаж','Обмен энергии'],['Рикошетный разлом','Дальний каскад']],Griff:[['Piggy Bank','Coin Shower'],['Keep the Change','Business Resilience']],Dynamike:[['Fidget Spinner','Satchel Charge'],['Dyna-Jump','Demolition']],Chester:[['Spicy Dice','Candy Beans'],["Single Bell O Mania","Sneak Peek"]],Piper:[['Auto Aimer','Homemade Recipe'],['Ambush','Snappy Sniping']],Crow:[['Defense Booster','Slowing Toxin'],['Extra Toxic','Carrion Crow']],Frank:[['Active Noise Canceling','Irresistible Attraction'],['Power Grab','Sponge']]};
+for(const [fighter,[gadgets,powers,gadgetInfo,powerInfo]] of Object.entries(arenaLoadouts)){
+    tlbsLoadouts[fighter]=[gadgets,powers];
+    tlbsAbilityDescriptions[fighter]=[gadgetInfo,powerInfo];
+}
 function tlbsLoadoutMenu(){const kit=tlbsLoadouts[current];for(const [i,id] of ['gadget-choice','passive-choice'].entries()){const el=document.getElementById(id);if(!el)continue;el.replaceChildren();for(const [n,name] of (kit?.[i]||['Не реализовано']).entries()){const opt=document.createElement('option');opt.value=String(n);opt.textContent=name;el.append(opt);}try{el.value=localStorage.getItem('tlbs.loadout.'+current+'.'+id)||'0';}catch{}let info=document.getElementById(id+'-description');if(!info){info=document.createElement('small');info.id=id+'-description';info.style.cssText='display:block;color:#b9c8df;font-size:12px;line-height:1.5;margin:6px 0 12px';el.insertAdjacentElement('afterend',info);}const describe=()=>{info.textContent=tlbsAbilityDescriptions[current]?.[i]?.[Number(el.value)]||'Способность пока не реализована.';};describe();el.onchange=()=>{try{localStorage.setItem('tlbs.loadout.'+current+'.'+id,el.value);}catch{}describe();};}}
 const tlbsGadgetIcons=Object.fromEntries(Object.entries({
  recall:'M20 6H8a5 5 0 0 0 0 10h8m-5-4 5 4-5 4',
@@ -120,7 +124,13 @@ const tlbsGadgetIcons=Object.fromEntries(Object.entries({
  pull:'M3 8l5 4-5 4m18-8-5 4 5 4M8 12h8'
 }).map(([name,d])=>[name,'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>']));
 let tlbsGadgetAim=null;
-function tlbsUseGadget(angleOverride){if(!gameActive||p.out||match.finished||!(p.gadgetUses>0)||p.gadgetCooldown>0)return;const second=p.gadgetChoice==='1';if(current==='Dynamike'){if(second)p.satchel=true;else{p.speedMult=1.2;p.boostTimer=120;for(let i=0;i<12;i++)spawnBarleyBottle(i*Math.PI/6,70+i%3*45,'boom',false);}}else if(current==='Chester'){if(!second){if(ultCharge<100)return;p.jackpot=((p.jackpot||0)+1+Math.floor(Math.random()*4))%5;}else{const r=Math.floor(Math.random()*3);if(r===0){p.speedMult=1.25;p.boostTimer=300;}else if(r===1)p.candyReload=300;else p.candyDamage=300;}}else if(current==='Griff'){if(second)p.griffExtra=true;else {const a=Number.isFinite(angleOverride)?angleOverride:aimPoint?Math.atan2(aimPoint.y,aimPoint.x):joyR.active?Math.atan2(joyR.cy-joyR.y,joyR.cx-joyR.x):Math.atan2(enemy.y-p.y,enemy.x-p.x);zones.push({x:p.x,y:p.y,sx:p.x,sy:p.y,tx:Math.max(22,Math.min(tlbsWorld.width-22,p.x+Math.cos(a)*180)),ty:Math.max(22,Math.min(tlbsWorld.height-22,p.y+Math.sin(a)*180)),type:'griffPiggy',r:90,life:144});};}else if(current==='Crow'){if(second){for(const t of combatTargets()){if(!tlbsCrowPoison.has(t)||t.safe||t.spawnShield)continue;t.slow=Math.max(t.slow||0,210);}}else p.shield=180;}
+function tlbsUseGadget(angleOverride){if(!gameActive||p.out||match.finished||!(p.gadgetUses>0)||p.gadgetCooldown>0)return;const second=p.gadgetChoice==='1';
+    if(Object.hasOwn(arenaLoadouts,current)){
+        const angle=Number.isFinite(angleOverride)?angleOverride:aimPoint?Math.atan2(aimPoint.y,aimPoint.x):angleTo(enemy);
+        if(!arenaGadget(second,angle))return;
+        p.gadgetFlash=24;p.gadgetUses--;p.gadgetCooldown=300;updateUI();return;
+    }
+    if(current==='Dynamike'){if(second)p.satchel=true;else{p.speedMult=1.2;p.boostTimer=120;for(let i=0;i<12;i++)spawnBarleyBottle(i*Math.PI/6,70+i%3*45,'boom',false);}}else if(current==='Chester'){if(!second){if(ultCharge<100)return;p.jackpot=((p.jackpot||0)+1+Math.floor(Math.random()*4))%5;}else{const r=Math.floor(Math.random()*3);if(r===0){p.speedMult=1.25;p.boostTimer=300;}else if(r===1)p.candyReload=300;else p.candyDamage=300;}}else if(current==='Griff'){if(second)p.griffExtra=true;else {const a=Number.isFinite(angleOverride)?angleOverride:aimPoint?Math.atan2(aimPoint.y,aimPoint.x):joyR.active?Math.atan2(joyR.cy-joyR.y,joyR.cx-joyR.x):Math.atan2(enemy.y-p.y,enemy.x-p.x);zones.push({x:p.x,y:p.y,sx:p.x,sy:p.y,tx:Math.max(22,Math.min(tlbsWorld.width-22,p.x+Math.cos(a)*180)),ty:Math.max(22,Math.min(tlbsWorld.height-22,p.y+Math.sin(a)*180)),type:'griffPiggy',r:90,life:144});};}else if(current==='Crow'){if(second){for(const t of combatTargets()){if(!tlbsCrowPoison.has(t)||t.safe||t.spawnShield)continue;t.slow=Math.max(t.slow||0,210);}}else p.shield=180;}
     else if(current==='Piper'){
         if(second)p.piperGuide=true;
         else {
@@ -658,6 +668,7 @@ function tlbsMiniMap(){
     function tick() {
         if(match.finished) return;
         for(const key of ['frankGuard','frankRage','gadgetFlash','bonnieReload','surgeOverdrive','rapidLoad'])if(p[key]>0)p[key]--;
+        tickTemporaryWalls();
         tickCrowPoison();
         for(const t of [enemy,...trainingTargets])if(t.slow>0)t.slow--;
         if(p.gadgetCooldown>0)p.gadgetCooldown--;if(p.candyReload>0)p.candyReload--;if(p.candyDamage>0)p.candyDamage--;
@@ -718,14 +729,14 @@ function tlbsMiniMap(){
         if((arena?.walls.length||tlbsMapWalls.length) && !p.isFlying){const dx=p.x-startX,dy=p.y-startY;p.x=startX;p.y=startY;moveOnPitch(p,dx,dy);}
         p.botVx=p.x-startX;p.botVy=p.y-startY;
         for(let i=bullets.length-1;i>=0;i--){ const b=bullets[i]; 
-            if(b.guide){
+            if(b.guide||b.meepleTurn){
                 const target=combatTargets().filter(t=>!t.safe&&!t.spawnShield&&dist(t,b)<210&&(t.x-b.x)*b.vx+(t.y-b.y)*b.vy>0)
                     .sort((a,c)=>dist(a,b)-dist(c,b))[0];
                 if(target){
                     const angle=Math.atan2(b.vy,b.vx);
                     const desired=Math.atan2(target.y-b.y,target.x-b.x);
                     const delta=Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle));
-                    const next=angle+Math.max(-.08,Math.min(.08,delta));
+                    const next=angle+Math.max(-(b.meepleTurn||.08),Math.min(b.meepleTurn||.08,delta));
                     const speed=Math.hypot(b.vx,b.vy);
                     b.vx=Math.cos(next)*speed;b.vy=Math.sin(next)*speed;
                 }
@@ -773,17 +784,19 @@ function tlbsMiniMap(){
             const targets = combatTargets();
             if(b.special==='Byron'){
                 const ally=playerAllies().find(a=>a!==p&&a.hp<a.maxHp&&dist(a,b)<25);
-                if(ally){ally.hp=Math.min(ally.maxHp,ally.hp+760);bullets.splice(i,1);continue;}
+                if(ally){ally.hp=Math.min(ally.maxHp,ally.hp+(b.allyHeal||760));bullets.splice(i,1);continue;}
             }
             const target = targets.find(t => !b.visited?.includes(t) && Math.hypot(b.x-t.x,b.y-t.y)<30);
             if (!target) continue;
             if(originalFighters[b.special]&&!target.spawnShield&&!target.altitude){
                 const distance=Math.hypot(b.x-b.originX,b.y-b.originY);
-                if(b.special==='Basalt'&&!target.safe&&distance<105)target.slow=Math.max(target.slow||0,45);
-                if(b.special==='Lumen'&&current==='Lumen'&&!p.out&&!target.safe)p.hp=Math.min(p.maxHp,p.hp+220);
+                if(b.special==='Basalt'&&!target.safe&&distance<105)target.slow=Math.max(target.slow||0,b.originalSlow||45);
+                if(b.originalSlow&&b.special!=='Basalt'&&!target.safe)target.slow=Math.max(target.slow||0,b.originalSlow);
+                if(b.special==='Lumen'&&current==='Lumen'&&!p.out&&!target.safe)p.hp=Math.min(p.maxHp,p.hp+(b.lumenHeal||220));
                 if(b.special==='Vortex'&&!target.safe)moveOnPitch(target,(b.x-target.x)*.35,(b.y-target.y)*.35);
+                if(b.emberTrail)zones.push({x:b.x,y:b.y,r:44,type:'fire',life:60,damage:180,isUlt:true});
                 if(b.special==='Ember')for(const other of targets){
-                    if(other!==target&&dist(other,b)<55&&visibleTo(b,other))hitEnemy(210,false,other);
+                    if(other!==target&&dist(other,b)<55&&visibleTo(b,other))hitEnemy(b.emberSplash||210,false,other);
                 }
             }
             if(b.special==='realm'&&!target.safe&&!target.spawnShield&&!target.altitude){startRealm(target);break;}
@@ -795,7 +808,7 @@ function tlbsMiniMap(){
                 bullets.splice(i,1);continue;
             }
             if(b.special==='griffCoin'){hitEnemy(280,true,target);bullets.splice(i,1);continue;}
-            if(b.special==='griffNote'){(b.visited ||= []).push(target);hitEnemy(b.returnDamage??Math.round(660+Math.min(1,Math.hypot(b.x-b.originX,b.y-b.originY)/420)*660),false,target);continue;}
+            if(b.special==='griffNote'){if(b.samSlow&&!target.safe&&!target.spawnShield&&!target.altitude)target.slow=Math.max(target.slow||0,75);(b.visited ||= []).push(target);hitEnemy((b.returnDamage&&b.returning&&arenaPassive('Sam',0)?1700:b.returnDamage)??Math.round(660+Math.min(1,Math.hypot(b.x-b.originX,b.y-b.originY)/420)*660),false,target);continue;}
             if(b.special==='bats') {
                 (b.visited ||= []).push(target);
                 const damage=Math.min(1200,target.hp);hitEnemy(damage,false,target);
@@ -893,7 +906,7 @@ function tlbsMiniMap(){
             if(z.type==='gravity')for(const target of nearby){
                 if(target.spawnShield||target.altitude)continue;
                 if(!target.safe){
-                    moveOnPitch(target,(z.x-target.x)*.1,(z.y-target.y)*.1);
+                    moveOnPitch(target,(z.x-target.x)*(z.pull||.1),(z.y-target.y)*(z.pull||.1));
                     if(z.vortex)target.slow=Math.max(target.slow||0,12);
                 }
                 if(z.life===1)hitEnemy(z.damage||2000,false,target);
@@ -1001,9 +1014,15 @@ function tlbsMiniMap(){
             ctx.strokeStyle='#184d25';ctx.lineWidth=8;ctx.strokeRect(4,4,tlbsWorld.width-8,tlbsWorld.height-8);ctx.restore();
         }
         if(match.mode==='ball')paintPitch();
-        else {ctx.save();for(const r of tlbsMapWalls){if(r.x+r.w<tlbsCamera.x||r.x>tlbsCamera.x+arenaView().width||r.y+r.h<tlbsCamera.y||r.y>tlbsCamera.y+arenaView().height)continue;ctx.fillStyle='#243a4b';ctx.fillRect(r.x,r.y+5,r.w,r.h);ctx.fillStyle='#678393';ctx.fillRect(r.x,r.y,r.w,r.h-5);}ctx.restore();}
+        else {ctx.save();for(const r of tlbsMapWalls){if(r.x+r.w<tlbsCamera.x||r.x>tlbsCamera.x+arenaView().width||r.y+r.h<tlbsCamera.y||r.y>tlbsCamera.y+arenaView().height)continue;ctx.fillStyle='#243a4b';ctx.fillRect(r.x,r.y+5,r.w,r.h);ctx.fillStyle=r.temporary?'#f3a6d1':'#678393';ctx.fillRect(r.x,r.y,r.w,r.h-5);}ctx.restore();}
         drawObjective();
         if(realm){ctx.save();ctx.fillStyle='#ebd9ff';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.fillText('Царство теней · '+Math.ceil(realm.left/60)+' с',tlbsCamera.x+arenaView().width/2,tlbsCamera.y+100);ctx.restore();}
+        if(tlbsGadgetAim!==null&&current==='Meeple'){
+            const angle=tlbsGadgetAim;
+            ctx.save();ctx.setLineDash([6,4]);ctx.strokeStyle='#ffd6ef';ctx.fillStyle='#f3a6d144';ctx.lineWidth=2;
+            for(const wall of meepleWallPlan(angle)){ctx.fillRect(wall.x,wall.y,wall.w,wall.h);ctx.strokeRect(wall.x,wall.y,wall.w,wall.h);}
+            ctx.restore();
+        }
         if(tlbsGadgetAim!==null&&current==='Griff'){const x=Math.max(22,Math.min(tlbsWorld.width-22,p.x+Math.cos(tlbsGadgetAim)*180)),y=Math.max(22,Math.min(tlbsWorld.height-22,p.y+Math.sin(tlbsGadgetAim)*180));ctx.save();ctx.strokeStyle='#baffaa';ctx.fillStyle='#baffaa22';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(x,y);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(x,y,90,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
         if((joyR.active || joyU.active || aimPoint) && !pip.active) {
             let j = joyU.active ? joyU : joyR;
@@ -1168,7 +1187,7 @@ let gadgetPointer=null;
 gadgetControl.addEventListener('pointerdown',event=>{
     if(gadgetControl.disabled||gadgetPointer||event.button!==0)return;
     event.preventDefault();
-    const aimed=current==='Griff'&&p.gadgetChoice==='0';
+    const aimed=(current==='Griff'||current==='Meeple')&&p.gadgetChoice==='0';
     gadgetPointer={id:event.pointerId,x:event.clientX,y:event.clientY,aimed};
     if(aimed)tlbsGadgetAim=Math.atan2(enemy.y-p.y,enemy.x-p.x);
     gadgetControl.setPointerCapture(event.pointerId);

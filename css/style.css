@@ -220,3 +220,5 @@ dialog {max-height:85dvh;overflow:auto}
     #reserves { grid-column: 1/-1; }
     #menu .play-btn { grid-column: 1/-1; }
 }
+
+#skin-preview { width: 82%; height: auto; transform: rotate(8deg); pointer-events: none; }

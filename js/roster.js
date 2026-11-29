@@ -47,20 +47,20 @@ function originalSuper(angle){
     const point=destination(angle,shape.range);
     switch(fighter.super){
         case 'grid':
-            for(let i=0;i<3;i++)zones.push({...destination(angle,110+i*115),type:'originalPulse',r:52,life:14+i*11,damage:980});
+            for(let i=0;i<3;i++)zones.push({...destination(angle,110+i*115),type:'originalPulse',r:shape.radius,life:14+i*11,damage:980});
             break;
         case 'gauntlet':
             spawnBullet(angle,14,56,true,9,'griffNote');
-            Object.assign(bullets.at(-1),{turn:31,returnDamage:1350});
+            Object.assign(bullets.at(-1),{turn:31,returnDamage:1350,samSlow:arenaPassive('Sam',1)});
             break;
         case 'oven':
-            for(const [radius,life] of [[85,12],[155,28]])zones.push({x:p.x,y:p.y,type:'originalPulse',r:radius,life,damage:1080});
+            for(const [radius,life] of [[85,12],[shape.radius,28]])zones.push({x:p.x,y:p.y,type:'originalPulse',r:radius,life,damage:arenaPassive('Pearl',1)?1380:1080});
             break;
         case 'tonic':
-            zones.push({...point,type:'originalPulse',r:95,life:15,damage:1550,alliedHeal:1800});
+            zones.push({...point,type:'originalPulse',r:shape.radius,life:15,damage:1550,alliedHeal:1800});
             break;
         case 'salvo':
-            for(let wave=0;wave<3;wave++){
+            for(let wave=0;wave<(arenaPassive('Kestrel',1)?4:3);wave++){
                 const fire=()=>{
                     if(current!=='Kestrel'||p.out||match.finished||match.nextRound)return;
                     for(const offset of [-.3,0,.3]){
@@ -72,20 +72,20 @@ function originalSuper(angle){
             }
             break;
         case 'fortify':
-            p.shield=Math.max(p.shield,180);
+            p.shield=Math.max(p.shield,arenaPassive('Basalt',0)?240:180);
             zones.push({...point,type:'originalPulse',r:shape.radius,life:12,damage:1100,slow:95});
             break;
         case 'restore':
             zones.push({...point,r:shape.radius,type:'lumenBeacon',life:120});
             break;
         case 'well':
-            zones.push({...point,r:shape.radius,type:'gravity',damage:1850,life:50,vortex:true});
+            zones.push({...point,r:shape.radius,type:'gravity',damage:1850,life:50,vortex:true,pull:arenaPassive('Vortex',1)?.17:.1});
             break;
         case 'flare':
-            zones.push({...point,r:shape.radius,type:'emberTrack',damage:510,life:120,isUlt:true});
+            zones.push({...point,r:shape.radius,type:'emberTrack',damage:510,life:arenaPassive('Ember',0)?180:120,isUlt:true});
             break;
         case 'pulse':
-            zones.push({...point,type:'originalPulse',r:shape.radius,life:22,damage:2100,fracture:true});
+            zones.push({...point,type:'originalPulse',r:shape.radius,life:arenaPassive('Meridian',1)?12:22,damage:2100,fracture:true});
             break;
     }
 }
@@ -93,10 +93,12 @@ function rosterAttack(angle) {
     if(current==='Kestrel'){
         const fire=offset=>{
             if(current!=='Kestrel'||p.out||match.finished||match.nextRound)return;
-            spawnBullet(angle+offset,19,31,false,6,'Kestrel');
+            spawnBullet(angle+offset,arenaPassive('Kestrel',0)?22.42:19,31,false,6,'Kestrel');
             bullets.at(-1).damage=510;
         };
         fire(-.11);scheduleCombatAction(()=>fire(.11),80);
+        if(p.arenaGadgetArmed)scheduleCombatAction(()=>fire(0),160);
+        p.arenaGadgetArmed=false;
         return;
     }
     if(current==='Griff'){const waves=p.griffExtra?4:3;p.griffExtra=false;for(let wave=0;wave<waves;wave++){const fire=()=>{if(current==='Griff'&&!p.out)for(let i=-1;i<=1;i++)spawnBullet(angle+i*.22,14,35,false,6,'griffCoin');};if(wave===0)fire();else scheduleCombatAction(fire,wave*(p.passiveChoice==='0'?75:100));}return;}
@@ -151,6 +153,7 @@ function rosterAttack(angle) {
     }
     const {speed,life,spread}=BRAWLERS[current].shot;
     let count=BRAWLERS[current].shot.count;
+    if(current==='Pearl'&&p.arenaGadgetArmed)count=7;
     if(current==='Chester'){count=1+(p.bells||0);p.bells=count%4;}
     if(current==='Leon'){
         p.hiddenTicks=0;p.leonHealTicks=0;
@@ -170,7 +173,20 @@ function rosterAttack(angle) {
         const fastBee=current==='Bea'&&p.beeCharge&&p.passiveChoice==='0';
         spawnBullet(angle+offset,fastBee?speed*1.25:speed,fastBee?Math.ceil(life/1.25):life,false,6,current);
         if(current==='Chester'&&count===4&&p.passiveChoice==='0')bullets.at(-1).damage=520;
-        if(originalFighters[current])bullets.at(-1).damage=originalFighters[current].damage;
+        if(originalFighters[current]){
+            const shot=bullets.at(-1),armed=p.arenaGadgetArmed;
+            shot.damage=originalFighters[current].damage;
+            if(current==='Meeple'){shot.meepleTurn=arenaPassive('Meeple',0)?.11:.065;if(armed)shot.originalSlow=75;}
+            if(current==='Basalt'&&arenaPassive('Basalt',1))shot.originalSlow=85;
+            if(current==='Vortex'&&armed)shot.originalSlow=90;
+            if(current==='Lumen')shot.lumenHeal=(arenaPassive('Lumen',1)?320:220)+(armed?350:0);
+            if(current==='Ember'){shot.emberTrail=armed;shot.emberSplash=arenaPassive('Ember',1)?330:210;}
+            if(current==='Meridian'&&armed)shot.damage+=360;
+            if(current==='Byron'){
+                if(armed)shot.damage+=340;
+                shot.allyHeal=(arenaPassive('Byron',0)?950:760)+(armed?400:0);
+            }
+        }
         if(current==='Colette')bullets.at(-1).coletteHeavy=p.coletteHeavy;
         if(current==='Cordelius')bullets.at(-1).cordSlow=p.cordSlow;
         if(current==='Spike')bullets.at(-1).extraThorns=p.passiveChoice==='0';
@@ -179,6 +195,7 @@ function rosterAttack(angle) {
         if(current==='Bea'){bullets[bullets.length-1].charged=Boolean(p.beeCharge);p.beeCharge=false;}
     }
     if(current==='Gale')p.galeFrost=false;
+    if(originalFighters[current])p.arenaGadgetArmed=false;
     if(current==='Emz')p.emzDense=false;
     if(current==='Colette')p.coletteHeavy=false;
     if(current==='Cordelius')p.cordSlow=false;
