@@ -37,6 +37,7 @@ function setupMatch() {
     const roster=Object.keys(BRAWLERS), start=roster.indexOf(current);
     match.order=roster.slice(start).concat(roster.slice(0,start));
     Object.assign(match,{mode:window.roomPreview?(window.roomRace?'arms':'training'):document.querySelector('#mode').value,kills:0,deaths:0,damage:0,cooldown:60,finished:false,nextRound:false});
+    if(current==='Sam')ultCharge=100;
     p.maxHp=playerMaxHp();
     p.hp=p.maxHp; p.hiddenTicks=0;
     enemy.fighter=match.mode==='training'?null:['Shelly','Colt','Brock'][Math.floor(Math.random()*3)];

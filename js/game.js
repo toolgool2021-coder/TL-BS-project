@@ -370,7 +370,7 @@ function tlbsActorHUD(a,local=false){
  const x=point.x,y=point.y-(point.altitude||0)-53,w=72;
  ctx.save();ctx.fillStyle='#142033';ctx.fillRect(x-w/2,y,w,9);ctx.fillStyle=local?'#79ef9d':'#ff797d';ctx.fillRect(x-w/2+1,y+1,(w-2)*Math.max(0,Math.min(1,a.hp/a.maxHp)),7);
  ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.strokeStyle='#142033';ctx.lineWidth=3;ctx.fillStyle='#fff';ctx.strokeText(Math.ceil(Math.max(0,a.hp)),x,y-4);ctx.fillText(Math.ceil(Math.max(0,a.hp)),x,y-4);
- if(local){const max=BRAWLERS[current].maxAmmo||3,step=w/max;for(let i=0;i<max;i++){ctx.fillStyle='#182333';ctx.fillRect(x-w/2+i*step,y+12,step-2,7);ctx.fillStyle='#ffb75b';ctx.fillRect(x-w/2+i*step,y+12,(step-2)*Math.max(0,Math.min(1,ammo-i)),7);}if(ultCharge>0){ctx.fillStyle='#172033';ctx.fillRect(x-w/2,y+22,w,4);ctx.fillStyle=ultCharge>=100?'#ffe45e':'#71c9ff';ctx.fillRect(x-w/2,y+22,w*Math.min(1,ultCharge/100),4);if(ultCharge>=100){ctx.fillStyle='#ffe45e';ctx.fillText(tlbsSuperIcon(),x+w/2+12,y+25);}}}
+ if(local){const max=current==='Inertia'||current==='Rytma'?0:BRAWLERS[current].maxAmmo||3,step=w/Math.max(1,max);for(let i=0;i<max;i++){ctx.fillStyle='#182333';ctx.fillRect(x-w/2+i*step,y+12,step-2,7);ctx.fillStyle='#ffb75b';ctx.fillRect(x-w/2+i*step,y+12,(step-2)*Math.max(0,Math.min(1,ammo-i)),7);}if(ultCharge>0){ctx.fillStyle='#172033';ctx.fillRect(x-w/2,y+22,w,4);ctx.fillStyle=ultCharge>=100?'#ffe45e':'#71c9ff';ctx.fillRect(x-w/2,y+22,w*Math.min(1,ultCharge/100),4);if(ultCharge>=100){ctx.fillStyle='#ffe45e';ctx.fillText(tlbsSuperIcon(),x+w/2+12,y+25);}}}
  if(!local&&a.botCharge>0){ctx.fillStyle='#172033';ctx.fillRect(x-w/2,y+12,w,4);ctx.fillStyle=a.botCharge>=100?'#ffc861':'#f38c72';ctx.fillRect(x-w/2,y+12,w*a.botCharge/100,4);}
  if(!local&&(a.botFlash>0||a.botShield>0)){
   ctx.strokeStyle=a.botShield>0?'#8cdbc7':'#ffc861';ctx.lineWidth=2;
@@ -599,13 +599,41 @@ function tlbsMiniMap(){
         tlbsFollowCamera(true);
         ammo = BRAWLERS[current].maxAmmo;
         renderAmmo();
+        updateUI();
         gameActive = true; frameId = requestAnimationFrame(update);
     }
 
     function renderAmmo() {
-        const ammoCont = document.getElementById('ammo-container');
-        ammoCont.innerHTML = '';
-        for(let i=0; i<BRAWLERS[current].maxAmmo; i++) ammoCont.innerHTML += `<div class="ammo-cell"><div id="ammo-${i}" class="ammo-fill"></div></div>`;
+        const container=document.getElementById('ammo-container');
+        container.replaceChildren();
+        container.classList.toggle('meter',current==='Inertia');
+        const count=current==='Inertia'?1:current==='Rytma'?2:BRAWLERS[current].maxAmmo;
+        for(let i=0;i<count;i++){
+            const cell=document.createElement('div'),fill=document.createElement('div');
+            cell.className='ammo-cell';fill.className='ammo-fill';fill.id='ammo-'+i;
+            cell.append(fill);container.append(cell);
+        }
+        if(current==='Inertia'||current==='Rytma'){
+            const status=document.createElement('span');
+            status.id='ammo-status';container.append(status);
+        }
+    }
+
+    function updateAmmoHud(){
+        const inertia=current==='Inertia',rhythm=current==='Rytma',recall=rhythm&&p.rytmaMarks.length===2;
+        const count=inertia?1:rhythm?2:BRAWLERS[current].maxAmmo;
+        for(let i=0;i<count;i++){
+            const fill=document.getElementById('ammo-'+i);
+            const width=inertia?p.inertiaMeter:rhythm?(recall?100*(i===0):100*(i>=p.rytmaMarks.length)):Math.max(0,Math.min(1,ammo-i))*100;
+            const value=Math.floor(width)+'%';
+            if(fill&&fill.style.width!==value)fill.style.width=value;
+            if(rhythm&&fill)fill.parentElement.hidden=recall&&i===1;
+        }
+        const status=document.getElementById('ammo-status');
+        if(status){
+            const label=inertia?'Разгон '+Math.floor(p.inertiaMeter)+'%':recall?'Возврат меток':'Броски: '+(2-p.rytmaMarks.length);
+            if(status.textContent!==label)status.textContent=label;
+        }
     }
 
     const gadgetSymbols={Griff:['pig','coins'],Dynamike:['spinner','spark'],Chester:['dice','candy'],Crow:['shield','hourglass'],Piper:['repel','guide'],Frank:['guard','pull'],Bea:['hive','beeCharge'],Bonnie:['reload','push'],Surge:['overdrive','capacitor'],Fang:['kickStun','stance'],Kit:['paw','bandage'],Gale:['gust','frost'],Bo:['signal','tether'],Tick:['shell','spread'],Barley:['remedy','sticky'],Jessie:['repair','rapid'],Nita:['stomp','bearShield'],Pam:['aid','pulse'],Max:['sprint','reserve'],Rosa:['coverHeal','roots'],Leon:['veil','disc'],Poco:['melody','cleanse'],Sandy:['dunes','sand'],Emz:['repelEmz','cloud'],Edgar:['chargeMeter','scarf'],El_Primo:['gloves','ringRush'],Bull:['bullAid','brake'],Shelly:['focusShot','coverStep'],Colt:['quickClip','extraRound'],Brock:['heavyOrb','retreat'],Darryl:['radial','barrel'],Mortis:['lunge','vigor'],Stu:['impulse','buffer'],Bibi:['bubbleAid','tack'],Rico:['ricochet','reboundAid'],Spike:['needles','cactusShield'],Nani:['recall','contour'],Tara:['cards','deck'],Gene:['lampAid','freeGene'],Colette:['ledger','bookGuard'],Buzz:['buoy','hookAid'],Cordelius:['spores','exitRealm']};
@@ -649,11 +677,7 @@ function tlbsMiniMap(){
         const width=Math.floor(Math.min(ultCharge,100))+'%';
         if(bar.style.width!==width)bar.style.width=width;
         bar.classList.toggle('ready',isUltReady);
-        for(let i=0;i<BRAWLERS[current].maxAmmo;i++){
-            const fill=document.getElementById('ammo-'+i);
-            const progress=Math.floor(Math.max(0,Math.min(1,ammo-i))*100)+'%';
-            if(fill&&fill.style.width!==progress)fill.style.width=progress;
-        }
+        updateAmmoHud();
     }
 
     function update(now) {
@@ -686,12 +710,22 @@ function tlbsMiniMap(){
             if(gameActive)frameId=requestAnimationFrame(update);
         }
     }
+    function followReturnShot(shot,speed){
+        const distance=dist(shot,p);
+        if(distance<=speed)return true;
+        shot.vx=(p.x-shot.x)/distance*speed;
+        shot.vy=(p.y-shot.y)/distance*speed;
+        return false;
+    }
+
     function tick() {
         if(match.finished) return;
         for(const key of ['frankGuard','frankRage','gadgetFlash','bonnieReload','surgeOverdrive','rapidLoad'])if(p[key]>0)p[key]--;
         tickTemporaryWalls();
         if(current==='Pearl'&&!p.out)p.pearlHeat=Math.min(1,p.pearlHeat+.003);
         tickCrowPoison();
+        tickByronPoison();
+        if(current==='Sam'&&!p.out&&p.samGloves&&dist(p,p.samGloves)<=30)restoreSamGloves();
         for(const t of [enemy,...trainingTargets])if(t.slow>0)t.slow--;
         if(p.gadgetCooldown>0)p.gadgetCooldown--;if(p.candyReload>0)p.candyReload--;if(p.candyDamage>0)p.candyDamage--;
         if(match.nextRound) duelTurn();
@@ -751,7 +785,16 @@ function tlbsMiniMap(){
         if((arena?.walls.length||tlbsMapWalls.length) && !p.isFlying){const dx=p.x-startX,dy=p.y-startY;p.x=startX;p.y=startY;moveOnPitch(p,dx,dy);}
         p.botVx=p.x-startX;p.botVy=p.y-startY;
         tickInertia();
-        for(let i=bullets.length-1;i>=0;i--){ const b=bullets[i]; 
+        for(let i=bullets.length-1;i>=0;i--){ const b=bullets[i];
+            if(b.special==='samRecall'||b.rytmaRecall){
+                if((b.rytmaRecall&&current!=='Rytma')||(b.special==='samRecall'&&current!=='Sam')||p.out){
+                    bullets.splice(i,1);continue;
+                }
+                if(followReturnShot(b,17)){
+                    if(b.special==='samRecall')restoreSamGloves();
+                    bullets.splice(i,1);continue;
+                }
+            }
             if(b.meepleTurn){
                 if(b.meepleGlow>0)b.meepleGlow--;
                 (b.meepleTrail??=[]).push({x:b.x,y:b.y});
@@ -781,6 +824,10 @@ function tlbsMiniMap(){
                 if(b.special==='griffNote'&&b.life<=b.turn){if(!b.returning){b.returning=true;b.visited=[];}const a=Math.atan2(p.y-b.y,p.x-b.x);b.vx=Math.cos(a)*14;b.vy=Math.sin(a)*14;if(Math.hypot(p.x-b.x,p.y-b.y)<16){bullets.splice(i,1);continue;}}
                 b.x+=b.vx; b.y+=b.vy; if(--b.life<=0) {
                     botRocketImpact(b);
+                    if(current==='Sam'&&!p.out&&(b.special==='samGlove'||b.special==='samRecall')){
+                        p.samGloves=b.special==='samGlove'?b.landing:{x:b.x,y:b.y};
+                        ultCharge=100;
+                    }
                     if(b.special==='Spike')burstSpike(b);
                     if(b.special === 'gene_main') {
                         for(let j=-1; j<=1; j++) {
@@ -793,7 +840,7 @@ function tlbsMiniMap(){
                 }
                 if(b.special==='bounce'||b.special==='bubble')bounceCombatShot(b);
             }
-            const inCover=b.special!=='griffNote'&&insideCover(b.x,b.y);
+            const inCover=!['griffNote','samGlove','samRecall'].includes(b.special)&&!b.rytmaRecall&&insideCover(b.x,b.y);
             const rule=inCover&&(b.special!=='hostile')&&(!b.owner||b.owner===p||(arena&&b.owner.team===p.team))?meepleRuleAt(b):null;
             if(rule?.pierceBonus&&!b.ruleBoost&&b.owner!==enemy){b.ruleBoost=true;b.damage=Math.round((b.damage||400)*1.25);}
             if(inCover&&!rule){if(b.blast){b.x-=b.vx;b.y-=b.vy;botRocketImpact(b);}if(b.special==='Spike'||b.wallSplit){b.x-=b.vx;b.y-=b.vy;if(b.wallSplit)splitSurge(b);else burstSpike(b);}bullets.splice(i,1);continue;}
@@ -841,6 +888,17 @@ function tlbsMiniMap(){
                 bullets.splice(i,1);continue;
             }
             if(b.special==='griffCoin'){hitEnemy(280,true,target);bullets.splice(i,1);continue;}
+            if(b.special==='samGlove'||b.special==='samRecall'){
+                (b.visited||=[]).push(target);
+                if(b.samSlow&&!target.safe&&!target.spawnShield&&!target.altitude)target.slow=Math.max(target.slow||0,75);
+                hitEnemy(b.damage,false,target);
+                continue;
+            }
+            if(b.special==='Byron'&&!target.spawnShield&&!target.altitude&&!target.safe){
+                let effects=byronPoison.get(target);
+                if(!effects)byronPoison.set(target,effects=[]);
+                effects.push({damage:b.byronPoison||250,left:60,next:30});
+            }
             if(b.special==='griffNote'){if(b.samSlow&&!target.safe&&!target.spawnShield&&!target.altitude)target.slow=Math.max(target.slow||0,75);(b.visited ||= []).push(target);hitEnemy((b.returnDamage&&b.returning&&arenaPassive('Sam',0)?1700:b.returnDamage)??Math.round(660+Math.min(1,Math.hypot(b.x-b.originX,b.y-b.originY)/420)*660),false,target);continue;}
             if(b.special==='bats') {
                 (b.visited ||= []).push(target);
@@ -934,7 +992,7 @@ function tlbsMiniMap(){
                     if(z.slow&&!target.safe)target.slow=Math.max(target.slow||0,z.slow);
                     hitEnemy(z.damage,false,target);
                 }
-                z.type='blast';z.life=10;
+                z.type='blast';z.pulseBlast=true;z.life=10;
             }
             if(z.type==='gravity')for(const target of nearby){
                 if(target.spawnShield||target.altitude)continue;
@@ -1062,7 +1120,7 @@ function tlbsMiniMap(){
             if(!inViewport(t.x,t.y,115))continue;
             const effects=[];
             if(t.stun>0)effects.push('Оглушение');
-            if(tlbsCrowPoison.has(t))effects.push('Яд');
+            if(tlbsCrowPoison.has(t)||byronPoison.has(t))effects.push('Яд');
             if(t.slow>0)effects.push('Замедление '+Math.ceil(t.slow/60)+' с');
             if(!effects.length)continue;
             ctx.save();ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffe77b';
@@ -1116,6 +1174,16 @@ function tlbsMiniMap(){
             const score=match.mode==='arms'?'Боец '+Math.min(match.order.length,1+Math.floor(match.kills/2))+'/'+match.order.length+' · '+match.kills+'/'+(2*match.order.length):match.kills+' : '+match.deaths;
             ctx.fillText(score,tlbsCamera.x+arenaView().width/2,tlbsCamera.y+75);ctx.restore();
         }
+        if(current==='Sam'&&p.samGloves)drawSamGloves(ctx,p.samGloves.x,p.samGloves.y,0,true);
+        if(current==='Inertia'&&p.inertiaMeter>=35){
+            ctx.save();ctx.translate(localPose.x,localPose.y);ctx.rotate(p.inertiaHeading||0);
+            ctx.strokeStyle=p.inertiaMeter>=99?'#ffe29e':'#f2a563';ctx.lineWidth=3;
+            for(let lane=-1;lane<=1;lane++){
+                const y=lane*12,trail=28+p.inertiaMeter*.3;
+                ctx.beginPath();ctx.moveTo(-trail,y);ctx.lineTo(-24,y*.7);ctx.stroke();
+            }
+            ctx.restore();
+        }
         if(current==='Rytma')for(const mark of p.rytmaMarks){
             if(!inViewport(mark.x,mark.y,18))continue;
             ctx.save();ctx.strokeStyle='#ffd6e6';ctx.lineWidth=3;
@@ -1151,9 +1219,8 @@ function tlbsMiniMap(){
                 ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
                 return;
             }
-            if(z.type==='originalPulse'){
-                ctx.save();ctx.strokeStyle='#ffe198';ctx.lineWidth=3;ctx.setLineDash([7,5]);
-                ctx.beginPath();ctx.arc(z.x,z.y,z.r,0,Math.PI*2);ctx.stroke();ctx.restore();
+            if(z.type==='originalPulse'||z.pulseBlast){
+                drawArenaPulse(ctx,z);
                 return;
             }
             if(z.type==='beeField'||z.type==='barleyAid'||z.type==='pocoAid'||z.type==='lumenBeacon'){
@@ -1177,7 +1244,7 @@ function tlbsMiniMap(){
             else ctx.fillStyle="rgba(255,255,0,0.4)";
             ctx.beginPath(); ctx.arc(z.x,z.y,z.r,0,7); ctx.fill(); 
         });
-        if(superFx&&inViewport(superFx.x,superFx.y,145)) {
+        if(superFx&&!['Sam','Byron','Rytma','Inertia','Pearl','Meridian'].includes(superFx.fighter)&&inViewport(superFx.x,superFx.y,145)) {
             const u=Math.max(0,Math.min(1,superFx.age/45));
             ctx.save();ctx.globalAlpha=Math.sin(Math.PI*(0.12+0.88*u));
             ctx.strokeStyle='#ffdb72';ctx.lineWidth=3;ctx.beginPath();

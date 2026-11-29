@@ -52,7 +52,7 @@
       frames(2);
       const before = ammo;
       attack(0, false, 42);
-      check(ammo < before, fighter + ' attack did not consume ammo');
+      check(fighter==='Inertia'?ammo===before:ammo<before,fighter+' attack ammo behavior failed');
       joyR.active = false;
       frames(65);
 
@@ -1073,7 +1073,7 @@
     check(zones.length===1&&zones[0].type==='meepleRule','Meeple did not create a projectile field');
     begin('Sam');
     useUltimate(0);
-    check(bullets[0].returnDamage===1350,'Sam did not launch his returning gauntlet');
+    check(bullets[0].special==='samGlove'&&p.samDisarmed,'Sam did not launch his pickup gauntlet');
     begin('Pearl');
     useUltimate(0);
     check(zones.length===2&&zones[1].r>zones[0].r,'Pearl did not create two expanding pulses');
@@ -1093,7 +1093,7 @@
     for(const fighter of Object.keys(originalFighters))for(const choice of ['0','1']){
       begin(fighter);
       p.gadgetChoice=choice;p.hp=p.maxHp-1800;ammo=1;ultCharge=0;
-      if(fighter==='Sam'&&choice==='1')useUltimate(0);
+      if(fighter==='Sam'&&choice==='1'){useUltimate(0);frames(28);}
       if(fighter==='Rytma'&&choice==='0')p.rytmaMarks=[{x:p.x+80,y:p.y}];
       if(fighter==='Meeple'&&choice==='1')enemy.x=p.x+80;
       tlbsUseGadget(0);
@@ -1195,6 +1195,68 @@
     attack(0,true,21);
     frames(36);
     check(p.x===bullHalfStart+156&&enemy.slow>0,'Bull variable charge or landing slow failed');
+
+    begin('Sam');
+    check(ultCharge===100,'Sam did not spawn with a charged super');
+    attack(0,true);
+    frames(28);
+    check(p.samGloves&&!bullets.some(b=>b.special==='samGlove')&&p.samDisarmed,'Sam gauntlets did not remain on the ground');
+    attack(Math.PI,false);
+    check(bullets.filter(b=>b.special==='Sam').every(b=>b.damage===335),'Sam damage stayed high without gloves');
+    p.x=p.samGloves.x;p.y=p.samGloves.y;
+    frames(3);
+    check(!p.samDisarmed&&ultCharge===100,'Sam pickup failed');
+    begin('Sam');
+    useUltimate(0);frames(28);
+    summonSamRecall();
+    p.y+=90;
+    frames(5);
+    check(bullets.some(b=>b.special==='samRecall'&&b.vy>0),'Sam returning glove did not follow movement');
+    frames(30);
+    check(!p.samDisarmed&&ultCharge===100,'Sam did not catch the recalled gloves');
+
+    begin('Byron');
+    const byronHp=enemy.hp;
+    attack(0,false);
+    frames(12);
+    check(enemy.hp===byronHp-250&&byronPoison.has(enemy),'Byron failed to apply poison');
+    frames(65);
+    check(enemy.hp===byronHp-750&&!byronPoison.has(enemy),'Byron poison did not tick twice and expire');
+
+    begin('Rytma');
+    attack(0,false);attack(.3,false);updateUI();
+    check(document.querySelector('#ammo-status').textContent==='Возврат меток'&&document.querySelector('#ammo-1').parentElement.hidden,'Rytma recall state was not shown');
+    ammo=0;
+    attack(0,false);
+    p.y+=100;frames(5);
+    check(bullets.some(b=>b.rytmaRecall&&b.vy>0),'Rytma recall followed the old player position');
+
+    begin('Inertia');
+    const beforeInertia=ammo;
+    attack(0,false);
+    check(ammo===beforeInertia&&!bullets.length&&document.querySelector('#ammo-container').classList.contains('meter'),'Inertia still had a shooting attack');
+    enemy.x=p.x+800;
+    p.botVx=4;p.botVy=0;
+    for(let i=0;i<46;i++)tickInertia();
+    check(p.inertiaMeter===100,'Inertia did not reach top speed');
+    const inertiaTopSpeed=playerMoveSpeed();
+    p.botVx=0;p.botVy=-4;
+    tickInertia();
+    check(p.inertiaMeter===0&&playerMoveSpeed()<inertiaTopSpeed,'Inertia did not lose speed on a sharp turn');
+
+    for(const fighter of ['Barley','Dynamike','Tick']){
+      begin(fighter);
+      const origin={x:p.x,y:p.y};
+      attack(0,false,0);
+      check(throws.length&&throws.every(t=>t.tx===origin.x&&t.ty===origin.y),fighter+' could not throw underfoot');
+    }
+    for(const fighter of ['Brock','Bo','Tara','Meeple','Byron','Lumen','Vortex','Ember','Meridian']){
+      begin(fighter);ultCharge=100;updateUI();
+      const origin={x:p.x,y:p.y};
+      attack(0,true,0);frames(2);
+      const landed=[...throws.map(t=>({x:t.tx,y:t.ty})),...zones];
+      check(landed.length&&landed.every(t=>Math.abs(t.x-origin.x)<.001&&Math.abs(t.y-origin.y)<.001),fighter+' could not use its targeted super underfoot');
+    }
 
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {

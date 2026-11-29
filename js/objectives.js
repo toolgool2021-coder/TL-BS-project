@@ -48,6 +48,7 @@ function resetField(){
  ammo=BRAWLERS[current].maxAmmo;
 }
 function objectiveDeath(a){
+ byronPoison.delete(a);
  if(a.out || match.finished) return;
  tlbsCrowPoison.delete(a);a.slow=0;
  if(a.safe){finishMatch(a.team===1);return;}

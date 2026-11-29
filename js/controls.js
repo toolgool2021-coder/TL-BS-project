@@ -73,7 +73,7 @@ canvas.addEventListener('lostpointercapture', e => {
 function playerMoveSpeed(){
     const cloakBonus=current==='Leon'&&p.passiveChoice==='0'&&p.hiddenTicks>0?1.25:1;
     const fullAmmo=current==='Bibi'&&p.passiveChoice==='0'&&ammo>=BRAWLERS.Bibi.maxAmmo?1.15:1;
-    return BRAWLERS[current].speed*p.speedMult*cloakBonus*fullAmmo*(current==='Inertia'?1+p.inertiaMeter/170+(p.inertiaSuper>0?.22:0):1)*(p.slow>0?.5:1);
+    return BRAWLERS[current].speed*p.speedMult*cloakBonus*fullAmmo*(current==='Inertia'?1+p.inertiaMeter/170+(p.inertiaMeter>=99?.12:0)+(p.inertiaSuper>0?.22:0):1)*(p.slow>0?.5:1);
 }
 function keyboardMovement(){
     const x=Number(pressedKeys.has(bindings.right))-Number(pressedKeys.has(bindings.left));

@@ -67,7 +67,28 @@ function drawSummon(z,brush=ctx){
  const label=stats.name+' · '+Math.ceil(z.hp);brush.strokeText(label,0,-33);brush.fillText(label,0,-33);
  brush.fillStyle='#243345';brush.fillRect(-23,-28,46,4);brush.fillStyle='#8ce5bd';brush.fillRect(-23,-28,46*z.hp/z.maxHp,4);brush.restore();return true;
 }
+function drawSamGloves(brush,x,y,angle,grounded=false){
+ brush.save();brush.translate(x,y);brush.rotate(angle);
+ if(grounded){
+   brush.strokeStyle='#ffda9c';brush.lineWidth=2;
+   brush.beginPath();brush.ellipse(0,5,18,11,0,0,Math.PI*2);brush.stroke();
+ }
+ for(const side of [-1,1]){
+   brush.fillStyle='#e1a567';brush.strokeStyle='#663e33';brush.lineWidth=2;
+   brush.beginPath();brush.ellipse(4,side*7,11,6,0,0,Math.PI*2);brush.fill();brush.stroke();
+   brush.fillStyle='#fff2c9';brush.fillRect(-5,side*7-2,5,4);
+ }
+ brush.restore();
+}
+
 function drawCombatProjectile(b){
+ if(b.special==='samGlove'||b.special==='samRecall'){
+   drawSamGloves(ctx,b.x,b.y,Math.atan2(b.vy,b.vx));return;
+ }
+ if(b.rytmaRecall){
+   ctx.save();ctx.strokeStyle='#ffa6e7';ctx.lineWidth=3;
+   ctx.beginPath();ctx.moveTo(b.x-b.vx*1.8,b.y-b.vy*1.8);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();
+ }
  if(b.meepleTrail?.length){
    ctx.save();ctx.strokeStyle=b.meepleGlow>0?'#ffe7fa':'#e8a4d1';ctx.lineWidth=b.meepleGlow>0?5:2;ctx.lineCap='round';
    ctx.beginPath();ctx.moveTo(b.meepleTrail[0].x,b.meepleTrail[0].y);
@@ -83,7 +104,19 @@ function drawCombatProjectile(b){
        ctx.beginPath();ctx.moveTo(-13,-5);ctx.lineTo(7,0);ctx.lineTo(-13,5);ctx.stroke();break;
      case 'Basalt':
        ctx.fillRect(-7,-5,12,9);ctx.fillRect(3,-2,4,4);break;
-     case 'Lumen': case 'Byron':
+     case 'Byron':
+       ctx.fillStyle='#d9fff2';ctx.fillRect(-7,-2,16,4);
+       ctx.fillStyle='#56d292';ctx.fillRect(-5,-3,7,6);
+       ctx.beginPath();ctx.moveTo(16,0);ctx.lineTo(7,-2);ctx.lineTo(7,2);ctx.fill();break;
+     case 'Rytma':
+       ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.stroke();
+       for(let i=0;i<6;i++){
+         const angle=i*Math.PI/3;
+         ctx.beginPath();ctx.moveTo(Math.cos(angle)*6,Math.sin(angle)*6);
+         ctx.lineTo(Math.cos(angle)*12,Math.sin(angle)*12);ctx.stroke();
+       }
+       break;
+     case 'Lumen':
        ctx.beginPath();ctx.arc(0,0,6,0,Math.PI*2);ctx.stroke();
        ctx.fillRect(-3,-1,6,2);ctx.fillRect(-1,-3,2,6);break;
      case 'Vortex':
@@ -114,4 +147,30 @@ function drawCombatProjectile(b){
    ctx.fillStyle=b.special==='poison'?'#82e588':ctx.strokeStyle;ctx.beginPath();ctx.arc(0,0,b.size||5,0,7);ctx.fill();
  }
  ctx.restore();
+}
+
+function drawArenaPulse(brush,z){
+ const theme=z.theme||'fracture';
+ const palette={rhythm:'#ff9cce',heat:'#ffb077',tonic:'#a4f4a4',fracture:'#94f1df'};
+ const progress=z.pulseBlast?1-z.life/10:1-z.life/(z.total||22);
+ brush.save();brush.translate(z.x,z.y);
+ brush.strokeStyle=brush.fillStyle=palette[theme];brush.lineWidth=z.pulseBlast?4:2;
+ brush.globalAlpha=z.pulseBlast?Math.max(.12,1-progress):.85;
+ const reach=z.pulseBlast?z.r*(.45+progress*.55):z.r;
+ if(!z.pulseBlast)brush.setLineDash([8,7]);
+ brush.beginPath();brush.arc(0,0,reach,0,Math.PI*2);brush.stroke();brush.setLineDash([]);
+ for(let i=0;i<8;i++){
+   const a=i*Math.PI/4+progress*.45;
+   brush.save();brush.rotate(a);
+   const position=reach*(.58+progress*.16);
+   brush.beginPath();
+   brush.moveTo(position-8,-5);brush.lineTo(position+6,0);brush.lineTo(position-8,5);
+   brush.stroke();brush.restore();
+ }
+ if(theme==='tonic'){
+   brush.fillRect(-12,-3,24,6);brush.fillRect(-3,-12,6,24);
+ }else{
+   brush.beginPath();brush.moveTo(-10,-8);brush.lineTo(5,-4);brush.lineTo(-4,4);brush.lineTo(11,8);brush.stroke();
+ }
+ brush.restore();
 }

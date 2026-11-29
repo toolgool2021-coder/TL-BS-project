@@ -130,9 +130,8 @@ function arenaGadget(second,angle){
       return true;
     case 'Sam':
       if(second){
-         const gauntlet=bullets.find(b=>b.returnDamage&&!b.returning);
-         if(!gauntlet)return false;
-         gauntlet.life=Math.min(gauntlet.life,gauntlet.turn);
+         if(!p.samGloves)return false;
+         summonSamRecall();
          p.hp=Math.min(p.maxHp,p.hp+500);
       }else{p.speedMult=Math.max(1.35,p.speedMult);p.boostTimer=Math.max(120,p.boostTimer);}
       return true;
@@ -175,7 +174,16 @@ function tickInertia(){
  if(current!=='Inertia'||p.out)return;
  p.inertiaClock++;
  const moving=Math.hypot(p.botVx||0,p.botVy||0)>2;
- p.inertiaMeter=Math.max(0,Math.min(100,p.inertiaMeter+(moving?(arenaPassive('Inertia',0)?3.4:2.5):-7)));
+ if(moving){
+    const heading=Math.atan2(p.botVy,p.botVx);
+    const previous=p.inertiaHeading;
+    const turn=previous==null?0:Math.abs(Math.atan2(Math.sin(heading-previous),Math.cos(heading-previous)));
+    p.inertiaHeading=heading;
+    p.inertiaMeter=turn>Math.PI/3?0:Math.min(100,p.inertiaMeter+(arenaPassive('Inertia',0)?3.4:2.5));
+ }else{
+    p.inertiaMeter=Math.max(0,p.inertiaMeter-7);
+    if(!p.inertiaMeter)p.inertiaHeading=null;
+ }
  if(p.inertiaSuper>0){
     if(moving&&p.inertiaSuper%12===0){
        zones.push({x:p.x,y:p.y,type:'fire',r:34,life:30,damage:125,isUlt:true});
@@ -188,5 +196,40 @@ function tickInertia(){
     if(p.inertiaClock-(p.inertiaHits.get(t)??-100)<34)continue;
     p.inertiaHits.set(t,p.inertiaClock);
     hitEnemy(Math.round(200+p.inertiaMeter*5),!p.inertiaSuper,t);
+ }
+}
+
+function summonSamRecall(){
+ const origin=p.samGloves;
+ if(!origin)return;
+ spawnBullet(Math.atan2(p.y-origin.y,p.x-origin.x),17,100,true,9,'samRecall',origin);
+ Object.assign(bullets.at(-1),{damage:arenaPassive('Sam',0)?1700:1350,samSlow:arenaPassive('Sam',1)});
+ p.samGloves=null;
+ ultCharge=0;
+}
+
+function restoreSamGloves(){
+ p.samDisarmed=false;
+ p.samGloves=null;
+ ultCharge=100;
+}
+
+const byronPoison=new Map();
+function tickByronPoison(){
+ for(const [target,doses] of byronPoison){
+    if(target.out){byronPoison.delete(target);continue;}
+    for(const dose of doses){
+        dose.left--;
+        if(--dose.next===0){
+            dose.next=30;
+            const health=target.hp;
+            hitEnemy(dose.damage,false,target);
+            if(target.out||target.hp>health)break;
+        }
+    }
+    if(byronPoison.has(target)){
+        const active=doses.filter(dose=>dose.left>0);
+        if(active.length)byronPoison.set(target,active);else byronPoison.delete(target);
+    }
  }
 }

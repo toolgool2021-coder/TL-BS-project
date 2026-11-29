@@ -32,9 +32,9 @@ const originalFighters={
     Vortex:{name:'Вихрь',color:'#ac91fa',hp:6100,reload:1350,speed:4.3,shot:{speed:14,life:28,spread:.20,count:3},damage:395,super:'well',description:'Атака стягивает цели к точке попадания. Ульта создаёт воронку.'},
     Ember:{name:'Искра',color:'#ff775b',hp:5800,reload:1280,speed:4.4,shot:{speed:16,life:30,spread:.15,count:2},damage:550,super:'flare',description:'Снаряды обжигают рядом с точкой попадания. Ульта оставляет горящую область.'},
     Meeple:{name:'Мипл',color:'#f4a5d0',hp:6100,reload:1460,speed:4.1,shot:{speed:13,life:36,spread:0,count:1},damage:930,super:'rules',description:'Ульта создаёт поле, в котором союзные выстрелы могут проходить сквозь укрытия.'},
-    Sam:{name:'Сэм',color:'#fab477',hp:9900,reload:1060,speed:4.4,shot:{speed:15,life:11,spread:.16,count:2},damage:610,super:'gauntlet',description:'Ульта запускает рукавицу, которая летит обратно и может попасть дважды.'},
+    Sam:{name:'Сэм',color:'#fab477',hp:9900,reload:1060,speed:4.4,shot:{speed:15,life:11,spread:.16,count:2},damage:610,super:'gauntlet',description:'Начинает с готовой ультой. Бросает рукавицы и атакует слабее до их возврата.'},
     Pearl:{name:'Перл',color:'#f5d590',hp:8100,reload:1550,speed:3.9,shot:{speed:14,life:29,spread:.29,count:5},damage:280,super:'oven',description:'Ульта после разогрева даёт две волны вокруг Перл.'},
-    Byron:{name:'Байрон',color:'#80d288',hp:5100,reload:1420,speed:4.2,shot:{speed:17,life:38,spread:0,count:1},damage:760,super:'tonic',description:'Обычный выстрел лечит союзника или ранит врага. Ульта лечит и наносит урон в выбранной зоне.'},
+    Byron:{name:'Байрон',color:'#80d288',hp:5100,reload:1420,speed:4.2,shot:{speed:17,life:38,spread:0,count:1},damage:760,super:'tonic',description:'Обычный выстрел лечит союзника или отравляет врага. Ульта лечит и наносит урон в выбранной зоне.'},
     Rytma:{name:'Ритма',color:'#fca7ba',hp:6450,reload:1320,speed:4.2,shot:{speed:16,life:26,spread:0,count:1},damage:870,super:'beats',description:'Ставит две метки бросками. Третий удар возвращает их. Ульта создаёт три удара по прямой, с растущим радиусом.'},
     Inertia:{name:'Инерт',color:'#f5a95e',hp:8100,reload:1490,speed:3.9,shot:{speed:12,life:18,spread:.2,count:2},damage:380,super:'afterburn',description:'Разгоняется на ходу и наносит урон при столкновении. Во время ульты оставляет короткий след.'},
     Meridian:{name:'Меридиан',color:'#72dfbf',hp:5650,reload:1530,speed:4.1,shot:{speed:21,life:33,spread:0,count:1},damage:1040,super:'pulse',description:'Луч пробивает врагов. Ульта бьёт по выбранной точке после короткой задержки.'}
@@ -53,7 +53,7 @@ function originalSuper(angle){
             break;
         case 'beats':
             for(let i=0;i<3;i++){
-                zones.push({...destination(angle,85+i*105),type:'originalPulse',r:48+i*24,life:12+i*13,
+                zones.push({...destination(angle,shape.range*(85+i*105)/295),type:'originalPulse',r:48+i*24,life:12+i*13,total:12+i*13,theme:'rhythm',
                     damage:680+i*240,slow:i===2?(arenaPassive('Rytma',1)?125:80):0});
             }
             break;
@@ -62,14 +62,20 @@ function originalSuper(angle){
             p.inertiaMeter=Math.max(p.inertiaMeter,55);
             break;
         case 'gauntlet':
-            spawnBullet(angle,14,56,true,9,'griffNote');
-            Object.assign(bullets.at(-1),{turn:31,returnDamage:1350,samSlow:arenaPassive('Sam',1)});
+            if(p.samGloves){
+                summonSamRecall();
+            }else{
+                const end=destination(angle,shape.range);
+                spawnBullet(angle,14,26,true,9,'samGlove');
+                Object.assign(bullets.at(-1),{damage:1350,landing:end,samSlow:arenaPassive('Sam',1)});
+                p.samDisarmed=true;
+            }
             break;
         case 'oven':
-            for(const [radius,life] of [[85,12],[shape.radius,28]])zones.push({x:p.x,y:p.y,type:'originalPulse',r:radius,life,damage:arenaPassive('Pearl',1)?1380:1080});
+            for(const [radius,life] of [[85,12],[shape.radius,28]])zones.push({x:p.x,y:p.y,type:'originalPulse',r:radius,life,total:life,theme:'heat',damage:arenaPassive('Pearl',1)?1380:1080});
             break;
         case 'tonic':
-            zones.push({...point,type:'originalPulse',r:shape.radius,life:15,damage:1550,alliedHeal:1800});
+            zones.push({...point,type:'originalPulse',r:shape.radius,life:15,total:15,theme:'tonic',damage:1550,alliedHeal:1800});
             break;
         case 'salvo':
             for(let wave=0;wave<(arenaPassive('Kestrel',1)?4:3);wave++){
@@ -97,23 +103,24 @@ function originalSuper(angle){
             zones.push({...point,r:shape.radius,type:'emberTrack',damage:510,life:arenaPassive('Ember',0)?180:120,isUlt:true});
             break;
         case 'pulse':
-            zones.push({...point,type:'originalPulse',r:shape.radius,life:arenaPassive('Meridian',1)?12:22,damage:2100,fracture:true});
+            zones.push({...point,type:'originalPulse',r:shape.radius,life:arenaPassive('Meridian',1)?12:22,total:arenaPassive('Meridian',1)?12:22,theme:'fracture',damage:2100,fracture:true});
             break;
     }
 }
 function rosterAttack(angle) {
     if(current==='Rytma'){
         if(p.rytmaMarks.length<2){
-            const point=destination(angle,320);
+            const range=combatShape(false).range;
+            const point=destination(angle,range);
             p.rytmaMarks.push(point);
-            spawnBullet(angle,16,21,false,7,'Rytma');
+            spawnBullet(angle,16,Math.max(2,Math.ceil(range/16)+1),false,7,'Rytma');
             bullets.at(-1).damage=870;
         }else{
             for(const mark of p.rytmaMarks){
                 const range=dist(mark,p);
                 if(range<12)continue;
                 spawnBullet(Math.atan2(p.y-mark.y,p.x-mark.x),18,Math.ceil(range/18)+1,false,8,'Rytma',mark);
-                Object.assign(bullets.at(-1),{damage:p.arenaGadgetArmed?1490:1160,rytmaRecall:true,rytmaHeal:arenaPassive('Rytma',0)});
+                Object.assign(bullets.at(-1),{damage:p.arenaGadgetArmed?1490:1160,rytmaRecall:true,rytmaHeal:arenaPassive('Rytma',0),life:100});
             }
             p.rytmaMarks=[];p.arenaGadgetArmed=false;
         }
@@ -180,7 +187,7 @@ function rosterAttack(angle) {
     }
     if(current==='Kit'){
         p.hiddenTicks=0;
-        if(p.attachment?.ally)spawnBarleyBottle(angle,kitYarn.range,'yarn',false);
+        if(p.attachment?.ally)spawnBarleyBottle(angle,combatShape(false).range,'yarn',false);
         else {
             swipes.push({name:current,x:p.x,y:p.y,age:0,angle});
             for(const t of combatTargets())if(inFan(t,angle,kitClaw))hitEnemy(900,true,t);
@@ -211,7 +218,7 @@ function rosterAttack(angle) {
         if(current==='Chester'&&count===4&&p.passiveChoice==='0')bullets.at(-1).damage=520;
         if(originalFighters[current]){
             const shot=bullets.at(-1),armed=p.arenaGadgetArmed;
-            shot.damage=originalFighters[current].damage;
+            shot.damage=current==='Sam'&&p.samDisarmed?335:originalFighters[current].damage;
             if(current==='Pearl')shot.damage=Math.round(shot.damage*(1+p.pearlHeat*.42));
             if(current==='Meeple'){shot.meepleTurn=true;shot.meepleBudget=12*Math.PI/180;shot.meepleCone=shot.meepleBudget+.23;if(armed)shot.originalSlow=75;}
             if(current==='Basalt'&&arenaPassive('Basalt',1))shot.originalSlow=85;
@@ -220,7 +227,8 @@ function rosterAttack(angle) {
             if(current==='Ember'){shot.emberTrail=armed;shot.emberSplash=arenaPassive('Ember',1)?330:210;}
             if(current==='Meridian'&&armed)shot.damage+=360;
             if(current==='Byron'){
-                if(armed)shot.damage+=340;
+                shot.byronPoison=armed?365:250;
+                shot.damage=shot.byronPoison;
                 shot.allyHeal=(arenaPassive('Byron',0)?950:760)+(armed?400:0);
             }
         }
@@ -248,12 +256,12 @@ function rosterSuper(angle) {
             for(const ally of playerAllies())if(ally===p||inFan(ally,angle,superAimData.Poco))ally.hp=Math.min(ally.maxHp,ally.hp+3000);
             if(p.passiveChoice==='1')for(const target of targets)if(inFan(target,angle,superAimData.Poco))hitEnemy(750,false,target);
             break;
-        case 'station': summon('station',destination(angle,superAimData.Pam.range)); break;
-        case 'bear': summon('bear',destination(angle,superAimData.Nita.range)); break;
+        case 'station': summon('station',destination(angle,combatShape(true).range)); break;
+        case 'bear': summon('bear',destination(angle,combatShape(true).range)); break;
         case 'escape': zones.push({...p,type:'boom',r:105,life:15,isBig:true,isUlt:true}); beginTravel(angle,combatShape(true).range,32,'Piper',24); break;
         case 'cloak': p.hiddenTicks=260; break;
-        case 'sandstorm': zones.push({...step(160),type:'sandstorm',r:combatShape(true).radius,life:360,burn:p.passiveChoice==='0'}); break;
-        case 'thorns': zones.push({...step(220),type:'fire',r:100,life:180,isUlt:true,spikeHeal:p.passiveChoice==='1'}); break;
+        case 'sandstorm': zones.push({...step(combatShape(true).range),type:'sandstorm',r:combatShape(true).radius,life:360,burn:p.passiveChoice==='0'}); break;
+        case 'thorns': zones.push({...step(combatShape(true).range),type:'fire',r:100,life:180,isUlt:true,spikeHeal:p.passiveChoice==='1'}); break;
         case 'aura': zones.push({...p,type:'aura',r:125,life:180,drain:p.passiveChoice==='0',slow:p.passiveChoice==='1'}); break;
         case 'wind': startWave('Gale',angle);break;
         case 'griffReturn': for(let i=-2;i<=2;i++){spawnBullet(angle+i*.26,12,72,true,9,'griffNote');bullets.at(-1).turn=35;}break;
@@ -277,7 +285,7 @@ function rosterSuper(angle) {
             break;
         case 'surprise': {
             switch(p.jackpot||0){
-                case 0:spawnBarleyBottle(angle,220,'boom',true);break;
+                case 0:spawnBarleyBottle(angle,combatShape(true).range,'boom',true);break;
                 case 1:for(const t of targets)if(inFan(t,angle,fan(235,.45)))for(let i=0;i<4;i++)scheduleCombatAction(()=>hitEnemy(300,false,t),i*350);break;
                 case 2:spawnBullet(angle,12,35,true,8,'jawbreaker');break;
                 case 3:zones.push({...p,type:'poprocks',r:120,life:180});break;

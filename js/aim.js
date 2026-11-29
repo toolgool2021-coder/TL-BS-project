@@ -26,30 +26,34 @@ const superAimData={
  Buzz:ray(14,23,8),Chester:landing(220,80),Cordelius:ray(14,40,10),Kit:kitJump
 };
 function variableAim(superMove){
- return ['Dynamike','Barley'].includes(current)||(!superMove&&(current==='Tick'||(current==='Meeple'&&p.meepleWallArmed)))
-   ||(superMove&&['Kit','Edgar','Piper','Bull'].includes(current));
+ return ['Dynamike','Barley'].includes(current)||(!superMove&&(current==='Tick'||(current==='Meeple'&&p.meepleWallArmed)||current==='Rytma'||(current==='Kit'&&p.attachment?.ally)))
+   ||(superMove&&['Kit','Edgar','Piper','Bull','Tara','Bo','Spike','Sandy','Pam','Nita','Byron','Lumen','Vortex','Ember','Meridian','Meeple','Jessie','Brock','Rytma'].includes(current))
+   ||(superMove&&current==='Chester'&&(p.jackpot||0)===0)||(superMove&&current==='Sam'&&Boolean(p.samGloves));
 }
-function combatShape(superMove){
+function combatShape(superMove,fixed=false){
  if(arena?.carrier===p)return ray(8,50,8);
  if((!superMove && ['Poco','Nita','Sandy'].includes(current)) || (superMove && current==='Gale')){
    const w=fronts[current];return w.spread?fan(w.range,w.spread):{kind:'ray',range:w.range,width:superMove&&current==='Gale'?galeWindWidth():w.width,spread:0};
  }
+ if(!superMove&&current==='Inertia')return ring(43);
+
  if(!superMove && current==='Nani')return {kind:'nani',range:naniRange(),radius:12};
  if(!superMove && current==='Surge')return ray(13,surgeLife(),7);
- if(variableAim(superMove)){
+ if(!fixed&&variableAim(superMove)){
    const j=superMove?joyU:joyR;
    const stick=Number.isFinite(window.tlbsAttackPower)?window.tlbsAttackPower:j.active?Math.hypot(j.cx-j.x,j.cy-j.y)*window.tlbsSensitivity:aimPoint?Math.hypot(aimPoint.x,aimPoint.y)*window.tlbsSensitivity:60;
-   const shape=current==='Meeple'?{...landing(350,72),walls:true}:current==='Kit'?kitJump:superMove?superAimData[current]:basicAim[current];
+   const shape=!superMove&&current==='Meeple'?{...landing(350,72),walls:true}:combatShape(superMove,true);
    const offsets=current==='Tick'&&p.tickSpread?[-.38,-.19,0,.19,.38]:shape.offsets;
-   return {...shape,offsets,range:shape.range*Math.min(1,stick/42)};
+   return {...shape,offsets,range:shape.range*Math.max(0,Math.min(1,stick/42))};
  }
+ if(!superMove&&current==='Rytma')return p.rytmaMarks.length===2?ring(0):landing(320,18);
  if(superMove && current==='Chester')return [landing(220,80),fan(235,.45),ray(12,35,8),ring(120),ring(24)][p.jackpot||0];
  if(superMove&&originalFighters[current]){
    switch(originalFighters[current].super){
      case 'rules':return landing(335,150);
      case 'beats':return landing(295,96);
      case 'afterburn':return ring(52);
-     case 'gauntlet':return ray(14,26,9);
+     case 'gauntlet':return p.samGloves?ring(0):ray(14,26,9);
      case 'oven':return ring(arenaPassive('Pearl',0)?185:155);
      case 'tonic':return landing(315,arenaPassive('Byron',1)?125:95);
      case 'salvo':return {...ray(18,37,6,.3),count:3};
@@ -126,7 +130,7 @@ function drawAim(angle,superMove){
  }else if(s.kind==='jump'||s.kind==='landing'){
    const grid=superMove&&current==='Rytma';
    for(const [index,offset] of (grid?[0,0,0]:s.offsets).entries()){
-     const range=grid?85+index*105:s.range;
+     const range=grid?s.range*(85+index*105)/295:s.range;
      const a=angle+offset;
      let end=s.kind==='jump'&&['Edgar','Piper','Kit','Bonnie'].includes(current)?jumpDestination(a,range):destination(a,range);
      if(s.walls)end=meepleWallCenter(end);

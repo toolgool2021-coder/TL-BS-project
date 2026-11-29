@@ -32,7 +32,7 @@ function scheduleCombatAction(action, delay) {
 
 function clearCombatTimers() {
     for (const timer of combatTimers) clearTimeout(timer);
-    combatTimers.clear();waves=[];swipes=[];hammer=null;damageNotes=[];attackFx=[];tlbsHitEffects.length=0;
+    combatTimers.clear();byronPoison.clear();waves=[];swipes=[];hammer=null;damageNotes=[];attackFx=[];tlbsHitEffects.length=0;
 }
 
     function attack(angle, isUltAction, power=null) {
@@ -47,13 +47,15 @@ function clearCombatTimers() {
         if(p.attachment && !p.attachment.ally)return;
         if(p.attachment?.ally && isUltAction){clearAttachment();return;}
         if(kickBall(p,angle)) return;
+        if(!isUltAction&&current==='Inertia')return;
+        if(isUltAction&&current==='Sam'&&p.samDisarmed&&!p.samGloves)return;
         if (isUltAction && isUltReady) {
             ultCharge = 0;
             sounds.ult.currentTime = 0;
             sounds.ult.play();
             useUltimate(angle);
-        } else if (!isUltAction && ammo >= 1) {
-            ammo -= 1;
+        } else if (!isUltAction && (ammo>=1||(current==='Rytma'&&p.rytmaMarks.length===2))) {
+            if(current!=='Rytma'||p.rytmaMarks.length<2)ammo -= 1;
             if(current!=='Frank') attackFx.push({x:p.x,y:p.y,angle,shape:combatShape(false),color:BRAWLERS[current].color,fighter:current,age:0});
             sounds.shoot.currentTime = 0;
             sounds.shoot.play();
@@ -179,11 +181,11 @@ function clearCombatTimers() {
             case 'Colt': for(let i=0; i<12; i++) scheduleCombatAction(()=>spawnBullet(angle, 20, 60, true), i*50); break;
             case 'Max': p.speedMult = 1.6; p.boostTimer=p.passiveChoice==='1'?300:240; break;
             case 'Rosa': p.shield=p.passiveChoice==='0'?240:180; break;
-            case 'Jessie': summon('turret',destination(angle,superAimData.Jessie.range)); break;
+            case 'Jessie': summon('turret',destination(angle,combatShape(true).range)); break;
             case 'Bo':
                 zones=zones.filter(z=>z.type!=='boMine');
                 throws=throws.filter(t=>t.type!=='boMine');
-                for(const spread of [-0.28,0,0.28]) spawnBarleyBottle(angle+spread,200,'boMine',true);
+                for(const spread of [-0.28,0,0.28]) spawnBarleyBottle(angle+spread,combatShape(true).range,'boMine',true);
                 break;
             case 'Frank': startHammer(angle,true);break;
             case 'Nani': pip.active = true; pip.x = p.x; pip.y = p.y; pip.angle = angle; pip.life = 600; break;
@@ -191,7 +193,7 @@ function clearCombatTimers() {
                 summon('head',{x:p.x,y:p.y});
                 if(p.passiveChoice==='1'){zones.at(-1).maxHp+=800;zones.at(-1).hp+=800;}
                 break;
-            case 'Tara': zones.push({...destination(angle,250),r:combatShape(true).radius,life:60,type:'gravity',damage:p.passiveChoice==='1'?2600:2000}); break;
+            case 'Tara': zones.push({...destination(angle,combatShape(true).range),r:combatShape(true).radius,life:60,type:'gravity',damage:p.passiveChoice==='1'?2600:2000}); break;
             case 'Gene': spawnBullet(angle,18,40,true,12,'pull');bullets.at(-1).geneHeal=p.passiveChoice==='0';break;
             case 'Bibi':
                 spawnBullet(angle,10,300,true,15,'bubble');
@@ -209,9 +211,9 @@ function clearCombatTimers() {
                 break;
             }
             case 'Brock': {
-                const radius=combatShape(true).radius;
+                const {radius,range}=combatShape(true);
                 for(let n=0;n<7;n++)scheduleCombatAction(()=>{
-                    spawnBarleyBottle(angle+Math.sin(n*2)*.26,240+Math.cos(n)*35,'boom',true);
+                    spawnBarleyBottle(angle+Math.sin(n*2)*.26,range*(1+Math.cos(n)*.145),'boom',true);
                     throws.at(-1).blastRadius=radius;
                 },n*90);
                 break;
@@ -303,6 +305,7 @@ function clearCombatTimers() {
         sounds.hit.currentTime = 0;
         sounds.hit.play();
         if(target.hp <= 0) {
+            byronPoison.delete(target);
             if(current==='Mortis'&&p.passiveChoice==='0'&&!p.out&&!target.safe&&match.mode!=='training')p.hp=Math.min(p.maxHp,p.hp+700);
             if(current==='Frank'&&p.passiveChoice==='0'&&!target.safe&&match.mode!=='training')p.frankRage=480;
             tlbsCrowPoison.delete(target);target.slow=0;
