@@ -8,8 +8,8 @@ canvas.addEventListener('touchstart',e=>{
  if(!gameActive)return;e.preventDefault();if(!touchControls){touchControls=true;applyControlLayout();}
  for(const t of e.changedTouches){const {x,y}=touchPoint(t),h=superHome();
  const move=controlHome('move'),shot=controlHome('attack');
- const j=Math.hypot(x-h.x,y-h.y)<37?joyU:
-    Math.hypot(x-move.x,y-move.y)<Math.hypot(x-shot.x,y-shot.y)?joyL:joyR;
+ const j=Math.hypot(x-h.x,y-h.y)<37*controlSize('super')?joyU:
+    Math.hypot(x-move.x,y-move.y)/controlSize('move')<Math.hypot(x-shot.x,y-shot.y)/controlSize('attack')?joyL:joyR;
  if(j.active)continue;Object.assign(j,{active:true,id:t.identifier,x,y,cx:x,cy:y});}
 },{passive:false});
 canvas.addEventListener('touchmove',e=>{if(!gameActive)return;e.preventDefault();for(const t of e.changedTouches){const q=touchPoint(t);for(const j of [joyL,joyR,joyU])if(j.active&&j.id===t.identifier){j.cx=q.x;j.cy=q.y;}}},{passive:false});

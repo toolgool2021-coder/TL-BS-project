@@ -41,7 +41,7 @@ function clearCombatTimers() {
         finally {window.tlbsAttackPower=null;}
     }
     function performAttack(angle,isUltAction) {
-        if(p.stun>0)return;
+        if(p.stun>0||window.roomCountdown?.()>0)return;
         if (hammer && hammer.age<hammer.windup) return;
         if (!gameActive || p.out || p.isFlying || pip.active || (realm && isUltAction)) return;
         if(p.attachment && !p.attachment.ally)return;
@@ -312,7 +312,7 @@ function clearCombatTimers() {
             if(current==='Mortis'&&p.passiveChoice==='0'&&!p.out&&!target.safe&&match.mode!=='training')p.hp=Math.min(p.maxHp,p.hp+700);
             if(current==='Frank'&&p.passiveChoice==='0'&&!target.safe&&match.mode!=='training')p.frankRage=480;
             tlbsCrowPoison.delete(target);target.slow=0;
-            if(arena){if(!target.safe)match.kills++;objectiveDeath(target);return;}
+            if(arena){if(!target.safe)match.kills++;objectiveDeath(target);if(!match.finished)roomRaceElimination(p,target);return;}
             if(p.attachment?.target===target)clearAttachment();
             if(realm?.target===target) realm=null;
             emitSkinFx('death',target);

@@ -20,17 +20,44 @@ function startRealm(target){
 }
 function initObjective(){
  realm=null;arena=null;delete p.out;delete enemy.out;delete p.spawnShield;delete enemy.spawnShield;
- if(!objectives[match.mode] || match.mode==='custom') return;
+ const humans=window.humanRoomSize?.()||0;
+ if((!objectives[match.mode]&&!(humans&&match.mode==='arms')) || match.mode==='custom') return;
  const solo=match.mode==='solo', duo=match.mode==='duo';
  const teams=solo?[0,1,2,3,4,5]:duo?[0,1,0,1,2,2]:[0,1,0,1,0,1];
- const actors=[p,enemy,...Array.from({length:4},()=>({maxHp:5500}))];
+ const actors=[p,enemy,...Array.from({length:humans?humans-2:4},()=>({maxHp:5500}))];
  arena={actors,score:[0,0],age:0,drops:[],hold:0,leader:-1,ball:{},carrier:null,safes:[]};
  arena.walls=tlbsMapWalls;
  const lineup=[current,'Shelly','Colt','Brock','Jessie','Bull'];
- actors.forEach((a,i)=>{a.team=teams[i];a.slot=i;a.fighter=lineup[i];if(i)a.maxHp=practiceHp[a.fighter];});
+ actors.forEach((a,i)=>{a.team=humans&&match.mode==='arms'?i:teams[i];a.slot=i;a.fighter=lineup[i];a.roomKills=0;if(i)a.maxHp=practiceHp[a.fighter];});
  resetField();
  if(match.mode==='heist') arena.safes=[0,1].map(team=>({team,safe:true,x:tlbsWorld.width/2,y:team?40:tlbsWorld.height-40,hp:32000,maxHp:32000}));
  trainingTargets=actors.filter(a=>a!==enemy && a.team!==0).concat(arena.safes.filter(a=>a.team===1));
+}
+function addHumanRoomActor(){
+ const i=arena.actors.length;
+ const fighter=['Colt','Jessie','Brock','Bull'][i-2];
+ const team=match.mode==='arms'||match.mode==='solo'?i:match.mode==='duo'?[0,1,0,1,2,2][i]:i%2;
+ const maxHp=practiceHp[fighter];
+ const homeX=tlbsWorld.width*(Math.floor(i/2)+1)/4;
+ const homeY=i%2?65:tlbsWorld.height-65;
+ const actor={slot:i,team,fighter,maxHp,hp:maxHp,out:false,respawn:0,gems:0,roomKills:0,x:homeX,y:homeY,homeX,homeY,spawnShield:90};
+ arena.actors.push(actor);
+ if(team!==p.team)trainingTargets.push(actor);
+ emitSkinFx('spawn',actor);
+}
+function roomRaceElimination(source,target){
+ if(!window.humanRoomSize?.()||match.mode!=='arms'||!source||source===target)return;
+ source.roomKills++;
+ if(source.roomKills>=match.order.length*2){finishMatch(source===p);return;}
+ if(source.roomKills%2===0){
+   const fighter=match.order[source.roomKills/2];
+   source.fighter=fighter;
+   if(source===p){
+     clearCombatTimers();current=fighter;resetFighterStage();ammo=BRAWLERS[current].maxAmmo;renderAmmo();
+   }
+   source.maxHp=BRAWLERS[fighter].hp||practiceHp[fighter]||7000;
+   source.hp=source.maxHp;
+ }
 }
 function resetField(){
  tickTemporaryWalls(true);
@@ -60,12 +87,12 @@ function objectiveDeath(a){
  if(a===p){resetFighterStage();match.deaths++;}
  else resetBotAbility(a);
  a.out=true;a.gems=0;a.hp=0;
- a.respawn=['ball','zone','gems','heist'].includes(match.mode)?150:0;
+ a.respawn=['ball','zone','gems','heist','arms'].includes(match.mode)?150:0;
 }
-function objectiveHit(a,dmg){
+function objectiveHit(a,dmg,source){
  if((a.altitude||0)>0 || a.out || a.spawnShield>0 || match.finished) return;
  const reduction=a===p&&p.shield>0?.3:a.botShield>0?.55:1;
- a.hp=Math.max(0,a.hp-Math.round(dmg*reduction));if(a.hp===0)objectiveDeath(a);
+ a.hp=Math.max(0,a.hp-Math.round(dmg*reduction));if(a.hp===0){objectiveDeath(a);roomRaceElimination(source,a);}
 }
 function kickBall(a,angle){
  if(!arena || arena.carrier!==a) return false;
@@ -203,5 +230,5 @@ function drawObjective(){
     for(const s of A.safes){ctx.fillStyle=s.team?'#e6757e':'#76cff1';ctx.fillRect(s.x-20,s.y-15,40,30);}
     score=A.safes.map(s=>Math.ceil(100*s.hp/s.maxHp)+'%').join(' : ');
  }
- ctx.fillStyle='white';ctx.fillText(objectives[match.mode][0]+' · '+score,cx,95);ctx.restore();
+ ctx.fillStyle='white';ctx.fillText((objectives[match.mode]?.[0]||'Гонка вооружений')+' · '+score,cx,95);ctx.restore();
 }

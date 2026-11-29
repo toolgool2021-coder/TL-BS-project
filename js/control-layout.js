@@ -7,23 +7,28 @@ let layouts={};
 try{layouts=JSON.parse(localStorage.getItem('tlbs.controls.layout'))||{};}catch{}
 const layoutClamp=value=>Math.max(.03,Math.min(.97,value));
 
+function controlSize(name,device=touchControls?'touch':'mouse'){
+    const value=layouts[device]?.sizes?.[name];
+    return Number.isFinite(value)?Math.max(.7,Math.min(1.65,value)):1;
+}
 function controlHome(name,width=canvas.width,height=canvas.height,device=touchControls?'touch':'mouse'){
     const saved=layouts[device]?.[name];
     const [x,y]=Array.isArray(saved)&&saved.length===2&&saved.every(Number.isFinite)?saved:layoutDefaults[name];
-    const bounded=(fraction,length)=>Math.max(Math.min(34,length/2),Math.min(length-Math.min(34,length/2),layoutClamp(fraction)*length));
+    const bounded=(fraction,length)=>Math.max(Math.min(34*controlSize(name,device),length/2),Math.min(length-Math.min(34*controlSize(name,device),length/2),layoutClamp(fraction)*length));
     return {x:bounded(x,width),y:bounded(y,height)};
 }
 
 function applyControlLayout(){
     const item=document.getElementById('tlbs-gadget');
     const {x,y}=controlHome('gadget',innerWidth,innerHeight);
-    Object.assign(item.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto',transform:'translate(-50%,-50%)'});
+    Object.assign(item.style,{width:56*controlSize('gadget')+'px',height:56*controlSize('gadget')+'px',minWidth:'0',minHeight:'0',left:x+'px',top:y+'px',right:'auto',bottom:'auto',transform:'translate(-50%,-50%)'});
 }
 
 function drawLayoutEditor(){
     document.getElementById('layout-keys').hidden=layoutDevice.value!=='mouse';
     for(const button of layoutBoard.children){
         const pos=controlHome(button.dataset.control,layoutBoard.clientWidth,layoutBoard.clientHeight,layoutDevice.value);
+        button.style.scale=controlSize(button.dataset.control,layoutDevice.value);
         button.style.left=pos.x+'px';button.style.top=pos.y+'px';
     }
 }
@@ -55,7 +60,18 @@ for(const [name,label] of Object.entries(layoutNames)){
     });
     layoutBoard.append(button);
 }
-layoutDevice.onchange=drawLayoutEditor;
+const layoutSize=document.getElementById('layout-size');
+const layoutTarget=document.getElementById('layout-target');
+function syncLayoutSize(){layoutSize.value=controlSize(layoutTarget.value,layoutDevice.value);}
+layoutTarget.onchange=syncLayoutSize;
+layoutDevice.onchange=()=>{drawLayoutEditor();syncLayoutSize();};
+layoutSize.oninput=()=>{
+    const device=layoutDevice.value;
+    layouts[device]??={};
+    layouts[device].sizes={...layouts[device].sizes,[layoutTarget.value]:Number(layoutSize.value)};
+    try{localStorage.setItem('tlbs.controls.layout',JSON.stringify(layouts));}catch{}
+    drawLayoutEditor();syncLayoutSize();applyControlLayout();
+};
 document.getElementById('layout-reset').onclick=()=>{
     delete layouts[layoutDevice.value];
     if(layoutDevice.value==='mouse'){
@@ -64,11 +80,11 @@ document.getElementById('layout-reset').onclick=()=>{
         drawLayoutKeys();
     }
     try{localStorage.setItem('tlbs.controls.layout',JSON.stringify(layouts));}catch{}
-    drawLayoutEditor();applyControlLayout();
+    drawLayoutEditor();syncLayoutSize();applyControlLayout();
 };
 document.getElementById('layout-open').onclick=()=>{
     layoutDevice.value=touchControls?'touch':'mouse';
-    layoutDialog.showModal();drawLayoutEditor();
+    layoutDialog.showModal();drawLayoutEditor();syncLayoutSize();
 };
 window.addEventListener('resize',()=>{
     applyControlLayout();

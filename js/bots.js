@@ -137,6 +137,6 @@ function botDealDamage(projectile,target,fallbackDamage){
         source.botCharge=Math.min(100,source.botCharge+Math.max(6,Math.round(damage/30)));
     }
     if(projectile.slow&&!target.safe)target.slow=Math.max(target.slow||0,projectile.slow);
-    if(arena)objectiveHit(target,target===p?crowIncomingDamage(source,damage):damage);
+    if(arena)objectiveHit(target,target===p?crowIncomingDamage(source,damage):damage,source);
     else receiveHit(source,damage);
 }

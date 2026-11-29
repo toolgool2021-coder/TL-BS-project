@@ -82,6 +82,13 @@ function drawSamGloves(brush,x,y,angle,grounded=false){
 }
 
 function drawCombatProjectile(b){
+ if(b.special==='Rytma'){
+   ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));
+   ctx.fillStyle=b.rytmaRecall?'#b9f8ff':'#ffabc7';ctx.strokeStyle='#402443';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(2,-8);ctx.lineTo(-7,-4);ctx.lineTo(-7,4);ctx.lineTo(2,8);ctx.closePath();ctx.fill();ctx.stroke();
+   ctx.fillStyle='#fff';ctx.fillRect(-20,-2,10,4);ctx.restore();
+   return;
+ }
  if(b.special==='samGlove'||b.special==='samRecall'){
    drawSamGloves(ctx,b.x,b.y,Math.atan2(b.vy,b.vx));return;
  }

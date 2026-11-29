@@ -1,4 +1,4 @@
-import {hostGame,updateSharedGame} from './room-match.js?v=20261129-release32';
+import {hostGame,updateSharedGame} from './room-match.js?v=20261129-release34';
 import {nickname,saveNickname,loadProfile} from './profile.js';
 const input=document.querySelector('#nickname'), status=document.querySelector('#profile-status'), dialog=document.querySelector('#profile-dialog');
 window.playerNickname=nickname();
@@ -19,7 +19,7 @@ document.querySelector('#profile-sync').onclick=async()=>{
 
 import {createRoom,joinRoom,leaveRoom,setReady,publishPosition,publishRaceScore} from './online.js?v=20261128-release20';
 const room=document.querySelector('#room-dialog'), code=document.querySelector('#room-code'), roomStatus=document.querySelector('#room-status'), members=document.querySelector('#room-members');
-let roomSession=null, ready=false, players={};
+let roomSession=null, ready=false, players={}, roomCreator=false;
 window.remotePlayers={};
 const leaders=document.querySelector('#race-leaders');
 function drawLeaders(data) {
@@ -40,10 +40,17 @@ document.querySelector('#room-race').onclick=async()=>{
  window.roomRace=true;window.roomPreview=true;room.close();drawLeaders(players);changeScreen('game');
 };
 document.querySelector('#shared-play').onclick=async()=>{
- try{if(!roomSession)throw Error('Сначала войди в комнату');await hostGame(document.querySelector('#shared-mode').value,roomSession.uid,players);}
+ try{if(!roomSession)throw Error('Сначала войди в комнату');if(Object.values(players).some(member=>member.matchState))throw Error('В комнате уже есть матч. Нажми «Готов», чтобы присоединиться.');await hostGame(document.querySelector('#shared-mode').value,roomSession.uid,players);}
  catch(e){roomStatus.textContent=e.message;}
 };
-function showMembers(data){updateSharedGame(data,roomSession?.uid);drawLeaders(data);players=data;members.replaceChildren();for(const [uid,p] of Object.entries(data)){const line=document.createElement('p');line.textContent=p.nickname+(p.ready?' ✓':' · ожидание');members.append(line)}window.remotePlayers=Object.fromEntries(Object.entries(data).filter(([uid])=>uid!==roomSession?.uid))}
+window.roomStandings=()=>arena?.actors.slice().sort((a,b)=>b.roomKills-a.roomKills).map(a=>
+ ((players[window.roomHumanId?.(a.slot)]?.nickname)||fighterNames[a.fighter])+' · '+a.roomKills) || [];
+function maybeStartRoom(data){
+ if(!roomCreator||!roomSession||!data[roomSession.uid]?.ready||!Object.entries(data).some(([id,member])=>id!==roomSession.uid&&member.ready))return;
+ if(Object.values(data).some(member=>member.matchState))return;
+ document.querySelector('#shared-play').click();
+}
+function showMembers(data){updateSharedGame(data,roomSession?.uid);drawLeaders(data);players=data;maybeStartRoom(data);members.replaceChildren();for(const [uid,p] of Object.entries(data)){const line=document.createElement('p');line.textContent=p.nickname+(p.ready?' ✓':' · ожидание');members.append(line)}window.remotePlayers=Object.fromEntries(Object.entries(data).filter(([uid])=>uid!==roomSession?.uid))}
 function roomConnection(connected){if(roomSession)roomStatus.textContent=connected?'Комната: '+roomSession.code:'Связь потеряна. Переподключение…';}
 async function enter(create){
  const buttons=['#room-create','#room-join'].map(id=>document.querySelector(id));
@@ -51,7 +58,7 @@ async function enter(create){
  roomStatus.textContent='Подключение...';
  try{
   roomSession=await (create?createRoom(window.playerNickname,showMembers,roomConnection):joinRoom(code.value,window.playerNickname,showMembers,roomConnection));
-  code.value=roomSession.code;ready=false;showMembers(players);
+  code.value=roomSession.code;roomCreator=create;ready=false;showMembers(players);
   roomStatus.textContent='Комната: '+roomSession.code;
  }catch(e){roomStatus.textContent=e.message;}
  finally{for(const button of buttons)button.disabled=false;}
@@ -61,7 +68,7 @@ document.querySelector('#room-create').onclick=()=>enter(true);
 document.querySelector('#room-join').onclick=()=>enter(false);
 document.querySelector('#room-ready').onclick=async()=>{if(!roomSession)return;try{await setReady(!ready);ready=!ready}catch(e){roomStatus.textContent=e.message}};
 document.querySelector('#room-preview').onclick=()=>{if(!roomSession)return;room.close();window.roomPreview=true;changeScreen('game')};
-async function closeRoom(){window.roomPreview=false;window.remotePlayers={};roomSession=null;try{await leaveRoom()}catch(e){roomStatus.textContent=e.message}}
+async function closeRoom(){window.roomPreview=false;window.remotePlayers={};roomSession=null;roomCreator=false;try{await leaveRoom()}catch(e){roomStatus.textContent=e.message}}
 document.querySelector('#room-leave').onclick=()=>{closeRoom();room.close()};
 room.addEventListener('cancel',()=>closeRoom());
 window.sendRoomPosition=(x,y)=>{if(window.roomPreview)publishPosition(x,y)};

@@ -1363,6 +1363,38 @@
     layoutDevice.value='touch';
     document.getElementById('layout-reset').click();
 
+    begin('Rytma');
+    enemy.x=p.x+75;enemy.y=p.y;
+    attack(0,false,42);
+    frames(7);
+    check(enemy.hp===enemy.maxHp-870&&bullets.some(b=>b.special==='Rytma'&&b.x>enemy.x),
+        'Rytma projectile did not continue visibly past the opponent');
+    frames(7);
+    check(enemy.hp===enemy.maxHp-870,'Rytma piercing projectile damaged the same opponent twice');
+    layoutDevice.value='touch';layoutTarget.value='gadget';layoutSize.value='1.5';layoutSize.oninput();
+    check(controlSize('gadget','touch')===1.5&&controlSize('attack','touch')===1&&controlSize('gadget','mouse')===1,
+        'Sizing a single touch button changed other controls or devices');
+    document.getElementById('layout-reset').click();
+
+    window.humanRoomSize=()=>2;
+    window.roomControlledBot=a=>a!==p;
+    window.stepRoomBot=()=>{};
+    for(const mode of ['ball','knockout','zone','gems','heist','solo','duo','arms']){
+      begin('Colt',mode);
+      check(arena.actors.length===2,mode+' inserted bots in PvP');
+      const x=enemy.x,y=enemy.y;
+      frames(40);
+      check(enemy.x===x&&enemy.y===y&&!bullets.length,mode+' ran bot actions for a remote human');
+    }
+    window.humanRoomSize=()=>3;
+    addHumanRoomActor();
+    check(arena.actors.length===3&&arena.actors[2].slot===2,'Late join did not add a human slot');
+    objectiveHit(enemy,enemy.hp,p);
+    arena.actors[2].spawnShield=0;
+    objectiveHit(arena.actors[2],arena.actors[2].hp,p);
+    check(p.roomKills===2&&current===match.order[1],'PvP arms progression did not advance after two kills');
+    delete window.humanRoomSize;delete window.roomControlledBot;delete window.stepRoomBot;
+
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
       begin('Shelly', mode);

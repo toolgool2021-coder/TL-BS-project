@@ -114,7 +114,7 @@ function rosterAttack(angle) {
             const point=destination(angle,range);
             p.rytmaMarks.push(point);
             spawnBullet(angle,16,Math.max(2,Math.ceil(range/16)+1),false,7,'Rytma');
-            bullets.at(-1).damage=870;
+            Object.assign(bullets.at(-1),{damage:870,rytmaDestination:point});
         }else{
             for(const mark of p.rytmaMarks){
                 const range=dist(mark,p);
