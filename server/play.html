@@ -1,0 +1,14 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TL BS · Серверная дуэль</title>
+<style>
+body{margin:0;background:#141f30;color:#fff;font:16px system-ui;text-align:center}
+form,header,nav{padding:.6rem}button,input{font:inherit;padding:.6rem;border-radius:.5rem;border:1px solid #6d8398}
+canvas{display:block;width:min(100vw,1000px);max-height:65dvh;object-fit:contain;margin:auto;touch-action:none}
+nav button{touch-action:none}output{display:block}
+</style>
+<h1>Серверная дуэль TL BS</h1>
+<form><input name="name" aria-label="Ник" placeholder="Ник" maxlength="24"><input name="code" aria-label="Код комнаты" placeholder="Код комнаты" maxlength="8"><button>Войти или создать</button></form>
+<header><output id="status" aria-live="polite"></output></header>
+<canvas width="1000" height="600" hidden></canvas>
+<nav hidden><button data-move="0,-1">↑</button><button data-move="-1,0">←</button><button data-move="0,1">↓</button><button data-move="1,0">→</button><button id="super">Ульта</button><button id="gadget">Гаджет</button></nav>
+<script type="module" src="./client.mjs"></script></html>
