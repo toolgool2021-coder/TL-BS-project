@@ -96,7 +96,7 @@ function objectiveHit(a,dmg,source){
 }
 function kickBall(a,angle){
  if(!arena || arena.carrier!==a) return false;
- arena.carrier=null;Object.assign(arena.ball,{x:a.x,y:a.y,vx:8*Math.cos(angle),vy:8*Math.sin(angle),lock:15});return true;
+ arena.carrier=null;Object.assign(arena.ball,{x:a.x,y:a.y,vx:8*Math.cos(angle),vy:8*Math.sin(angle),lock:15,kicker:a});return true;
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
@@ -111,7 +111,40 @@ function ballChasers(field){
  return chasers;
 }
 
-function ballBotGoal(actor,field,chasers){
+function ballGuard(team,field,chasers){
+ const goal={x:tlbsWorld.width/2,y:team?0:tlbsWorld.height};
+ return field.actors.filter(a=>a!==p&&a.team===team&&!a.out&&!a.stun&&
+   !window.roomControlledBot?.(a)&&a!==chasers.get(team)&&a!==field.carrier&&inPlane(a))
+   .sort((a,b)=>dist(a,goal)-dist(b,goal))[0];
+}
+function ballLaneOpen(from,to,rivals){
+ if(!visibleTo(from,to))return false;
+ const length=dist(from,to);
+ if(!length)return false;
+ const dx=(to.x-from.x)/length,dy=(to.y-from.y)/length;
+ return !rivals.some(r=>{
+   const x=r.x-from.x,y=r.y-from.y,along=x*dx+y*dy;
+   return along>0&&along<length&&Math.abs(x*dy-y*dx)<27+along*.055;
+ });
+}
+function ballBotKick(actor,field,rivals){
+ const direction=actor.team?-1:1;
+ const goal={x:tlbsWorld.width/2,y:actor.team?tlbsWorld.height:0};
+ if(dist(actor,goal)<230){
+   for(const offset of [0,-38,38]){
+     const post={x:goal.x+offset,y:goal.y};
+     if(ballLaneOpen(actor,post,rivals))return post;
+   }
+ }
+ const contest=rivals.some(r=>dist(r,actor)<155)||!ballLaneOpen(actor,goal,rivals);
+ if(!contest)return null;
+ return field.actors.filter(a=>a!==actor&&!a.out&&!a.stun&&inPlane(a)&&a.team===actor.team&&
+   (actor.y-a.y)*direction>34&&dist(actor,a)<270&&dist(actor,a)>60&&
+   !rivals.some(r=>dist(r,a)<55)&&ballLaneOpen(actor,a,rivals))
+   .sort((a,b)=>dist(a,goal)-dist(b,goal))[0]||null;
+}
+
+function ballBotGoal(actor,field,chasers,guards){
  const owner=field.carrier;
  const ball=owner||field.ball;
  const w=tlbsWorld.width,h=tlbsWorld.height;
@@ -119,6 +152,10 @@ function ballBotGoal(actor,field,chasers){
  const ownGoalY=actor.team===0?h:0;
  if(owner===actor)return {x:w/2,y:actor.team===0?0:h};
  if(owner?.team!==actor.team&&chasers.get(actor.team)===actor)return ball;
+ if(guards?.get(actor.team)===actor&&owner?.team!==actor.team){
+   const x=w/2+Math.max(-52,Math.min(52,(ball.x-w/2)*.27));
+   return {x,y:ownGoalY+direction*(owner?82:105)};
+ }
 
  const side=actor.slot<3?-1:1;
  const attacking=owner?.team===actor.team;
@@ -131,6 +168,7 @@ function tickObjective(){
  const A=arena,mode=match.mode,c={x:tlbsWorld.width/2,y:tlbsWorld.height/2};
  A.age++;
  const chasers=mode==='ball'?ballChasers(A):null;
+ const guards=chasers?new Map([0,1].map(team=>[team,ballGuard(team,A,chasers)])):null;
  for(const a of A.actors) {
    if(a.spawnShield>0)a.spawnShield--;
    if(a.out){
@@ -155,25 +193,24 @@ function tickObjective(){
    if(!realm || !inPlane(a)){
      if(mode==='zone'){goal={x:c.x+(Math.floor(a.slot/2)-1)*38,y:c.y+(a.team?18:-18)};stop=18;}
      if(mode==='gems'){goal=gemBotGoal(a,target,c);stop=5;}
-     if(mode==='ball'){goal=ballBotGoal(a,A,chasers);stop=12;}
+     if(mode==='ball'){goal=ballBotGoal(a,A,chasers,guards);
+         stop=A.carrier===a||!A.carrier?10:chasers.get(a.team)===a?Math.min(55,weapon.preferred*.3):14;}
      if(mode==='heist' && safe){goal=safe;stop=95;}
      if((mode==='solo'||mode==='duo') && dist(a,c)>safeRadius()-20){goal=c;stop=5;}
    }
    const d=dist(a,goal);
    const speed=BRAWLERS[a.fighter].speed*.65*botDifficulty().pace*(a.slow>0?.5:1);
-   if(!botDodge(a,speed)&&d>stop){
+   const defending=mode==='ball'&&A.carrier?.team!==a.team&&(chasers.get(a.team)===a||guards.get(a.team)===a);
+   if((defending||A.carrier===a||!botDodge(a,speed))&&d>stop){
      const dx=(goal.x-a.x)/d*speed,dy=(goal.y-a.y)/d*speed;
-     const retreat=a.hp<a.maxHp*.25 && goal===target;
+     const retreat=mode!=='ball'&&a.hp<a.maxHp*.25 && goal===target;
      const heading=Math.atan2(dy,dx)+(retreat?Math.PI:0);
      tlbsBotMove(a,retreat?{x:a.x+Math.cos(heading)*120,y:a.y+Math.sin(heading)*120}:goal,speed);
    }
    if(A.carrier===a){
-     const goalAngle=Math.atan2(goal.y-a.y,goal.x-a.x);
-     const blocked=rivals.some(r=>!r.safe&&dist(a,r)<85&&inFanBetween(a,r,goalAngle));
-     const teammate=blocked&&A.actors.find(t=>t!==a&&!t.out&&t.team===a.team&&dist(a,t)<240
-       && (a.team?t.y>a.y:t.y<a.y)&&visibleTo(a,t));
-     if(teammate)kickBall(a,Math.atan2(teammate.y-a.y,teammate.x-a.x));
-     else if(d<110)kickBall(a,goalAngle);
+     const destination=ballBotKick(a,A,rivals.filter(r=>A.actors.includes(r)));
+     if(destination)kickBall(a,Math.atan2(destination.y-a.y,destination.x-a.x));
+     continue;
    }
    a.cool-=a.team===p.team&&meepleRuleAt(a)?.fastReload?1.2:1;
    if(botTryAbility(a,target,'teamShot',a.cool)){a.cool=55;continue;}
@@ -204,7 +241,9 @@ function tickObjective(){
    if(A.carrier){b.x=A.carrier.x;b.y=A.carrier.y;}
    else {if(insideCover(b.x+b.vx,b.y,7))b.vx*=-.65;
       if(insideCover(b.x,b.y+b.vy,7))b.vy*=-.65;
-      b.x+=b.vx;b.y+=b.vy;b.vx*=.98;b.vy*=.98;if(b.lock)b.lock--;else A.carrier=field.find(a=>dist(a,b)<22);}
+      b.x+=b.vx;b.y+=b.vy;b.vx*=.98;b.vy*=.98;if(b.lock)b.lock--;
+      A.carrier=field.find(a=>(!b.lock||a!==b.kicker)&&dist(a,b)<22);
+      if(A.carrier)b.kicker=null;}
    if(Math.abs(b.x-c.x)<65 && (b.y<=24 || b.y>=tlbsWorld.height-24)){
       const team=Number(b.y>c.y);if(++A.score[team]===2)finishMatch(team===0);else resetField();
    }else {b.x=Math.max(10,Math.min(tlbsWorld.width-10,b.x));b.y=Math.max(10,Math.min(tlbsWorld.height-10,b.y));}

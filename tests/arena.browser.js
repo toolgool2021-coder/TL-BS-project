@@ -1395,6 +1395,18 @@
     check(p.roomKills===2&&current===match.order[1],'PvP arms progression did not advance after two kills');
     delete window.humanRoomSize;delete window.roomControlledBot;delete window.stepRoomBot;
 
+    begin('Colt','ball');
+    const carrier=arena.actors[2],receiver=arena.actors[4],blocker=arena.actors[1];
+    Object.assign(carrier,{x:500,y:500});
+    Object.assign(receiver,{x:625,y:400});
+    Object.assign(blocker,{x:500,y:420});
+    arena.carrier=carrier;
+    check(ballBotKick(carrier,arena,[blocker])===receiver,'Pressured carrier did not choose the open forward pass');
+    const chasers=ballChasers(arena),guard=ballGuard(1,arena,chasers);
+    check(guard&&guard!==chasers.get(1),'Pressing and guarding were assigned to the same bot');
+    const guardGoal=ballBotGoal(guard,arena,chasers,new Map([[1,guard]]));
+    check(guardGoal.y===82,'Defender did not cover its goal against the carrier');
+
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
       begin('Shelly', mode);
