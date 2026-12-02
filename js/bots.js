@@ -46,7 +46,7 @@ function botDodge(actor,speed){
     if(!horizon)return false;
     let imminent=null, impact=horizon+1;
     for(const projectile of bullets){
-        if(projectile.owner===actor||projectile.special==='hostile')continue;
+        if(projectile.owner===actor)continue;
         const owner=projectile.owner||p;
         if(owner===actor||(arena&&owner.team===actor.team)||inPlane(owner)!==inPlane(actor))continue;
         const vx=projectile.vx,vy=projectile.vy;
@@ -74,6 +74,31 @@ function botDodge(actor,speed){
     return false;
 }
 
+function botCoverPlan(actor,target,weapon,cooldown,clock){
+    const difficulty=match.difficulty;
+    if(difficulty==='easy'||!target||target.safe)return null;
+    const recovering=actor.hp<actor.maxHp*.38&&cooldown>8;
+    const ambush=!recovering&&dist(actor,target)<weapon.range*.75&&cooldown>12;
+    if(!recovering&&!ambush){actor.coverPlan=null;return null;}
+    if(actor.coverPlan?.target===target&&actor.coverPlan.until>clock)return actor.coverPlan.point;
+    let point=null,best=Infinity;
+    for(const wall of tlbsMapWalls){
+        const cx=wall.x+wall.w/2,cy=wall.y+wall.h/2;
+        if(Math.hypot(cx-actor.x,cy-actor.y)>270)continue;
+        for(const candidate of [{x:wall.x-26,y:cy},{x:wall.x+wall.w+26,y:cy},
+            {x:cx,y:wall.y-26},{x:cx,y:wall.y+wall.h+26}]){
+            if(candidate.x<24||candidate.y<24||candidate.x>tlbsWorld.width-24||
+               candidate.y>tlbsWorld.height-24||insideCover(candidate.x,candidate.y,21)||visibleTo(target,candidate))continue;
+            const travel=dist(actor,candidate);
+            if(travel>Math.min(160,(cooldown-4)*3))continue;
+            const score=travel+Math.abs(dist(candidate,target)-weapon.preferred)*.25;
+            if(score<best){point=candidate;best=score;}
+        }
+    }
+    actor.coverPlan={target,point,until:clock+15};
+    return point;
+}
+
 function botRocketImpact(projectile){
     if(!projectile.blast)return;
     zones.push({x:projectile.x,y:projectile.y,r:projectile.blast,type:'blast',life:12});
@@ -99,7 +124,7 @@ function resetBotAbility(actor,newMatch=false){
     actor.botCharge=0;
     actor.botShield=0;
     actor.botFlash=0;
-    actor.nav=null;
+    actor.nav=null;actor.coverPlan=null;
     if(newMatch){actor.botGadgetUses=2;actor.botGadgetCooldown=0;}
 }
 

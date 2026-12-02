@@ -198,6 +198,10 @@ function tickObjective(){
      if(mode==='heist' && safe){goal=safe;stop=95;}
      if((mode==='solo'||mode==='duo') && dist(a,c)>safeRadius()-20){goal=c;stop=5;}
    }
+   if(mode!=='ball'&&goal===target){
+     const cover=botCoverPlan(a,target,weapon,a.cool,A.age);
+     if(cover){goal=cover;stop=7;}
+   }
    const d=dist(a,goal);
    const speed=BRAWLERS[a.fighter].speed*.65*botDifficulty().pace*(a.slow>0?.5:1);
    const defending=mode==='ball'&&A.carrier?.team!==a.team&&(chasers.get(a.team)===a||guards.get(a.team)===a);

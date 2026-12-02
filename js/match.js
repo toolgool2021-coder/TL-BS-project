@@ -70,8 +70,11 @@ function combatTick() {
         const speed=2.1*botDifficulty().pace*(enemy.slow>0?0.5:1);
         const nx=Math.max(30,Math.min(tlbsWorld.width-30,enemy.x+speed*(Math.cos(a)*approach-Math.sin(a)*strafe)));
         const ny=Math.max(30,Math.min(tlbsWorld.height-30,enemy.y+speed*(Math.sin(a)*approach+Math.cos(a)*strafe)));
+        const cover=botCoverPlan(enemy,target,botWeapon(enemy),match.cooldown,Math.floor(performance.now()/16));
         if(!botDodge(enemy,speed)){
-            if(!insideCover(nx,ny,22)){enemy.x=nx;enemy.y=ny;}
+            if(cover){
+                if(dist(enemy,cover)>7)tlbsBotMove(enemy,cover,speed);
+            }else if(!insideCover(nx,ny,22)){enemy.x=nx;enemy.y=ny;}
             else tlbsBotMove(enemy,target,speed);
         }
     }

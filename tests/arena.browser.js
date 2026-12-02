@@ -1407,6 +1407,15 @@
     const guardGoal=ballBotGoal(guard,arena,chasers,new Map([[1,guard]]));
     check(guardGoal.y===82,'Defender did not cover its goal against the carrier');
 
+    begin('Colt','skirmish');
+    match.difficulty='hard';
+    Object.assign(p,{x:400,y:500});
+    Object.assign(enemy,{x:535,y:515,hp:200,maxHp:5000});
+    tlbsMapWalls.push({x:470,y:450,w:25,h:100});
+    const hide=botCoverPlan(enemy,p,botWeapon(enemy),70,1);
+    check(hide&&!visibleTo(p,hide),'Wounded bot failed to choose a concealed position');
+    check(botCoverPlan(enemy,p,botWeapon(enemy),2,2)===null,'Bot stayed in cover after reloading');
+
     const modes = [...modeSelect.options].map(o => o.value);
     for (const mode of modes) {
       begin('Shelly', mode);
