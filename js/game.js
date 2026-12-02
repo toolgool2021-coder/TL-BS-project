@@ -648,6 +648,12 @@ function tlbsMiniMap(){
     let lastGadgetKey='';
     function updateUI() {
         gemHUD();
+        const latency=document.getElementById('host-latency');
+        latency.hidden=!window.humanRoomSize?.();
+        if(!latency.hidden){
+            const ms=window.roomLatency?.()??null;
+            latency.textContent=ms===null?'Отклик комнаты · …':'Отклик комнаты · '+ms+' мс';
+        }
         const gadget=document.getElementById('tlbs-gadget');
         const choice=Number(p.gadgetChoice);
         const cooldown=Math.ceil(p.gadgetCooldown/60)||0;
@@ -1211,7 +1217,7 @@ function tlbsMiniMap(){
         }
         if(p.shield > 0) { ctx.strokeStyle = "#4caf50"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0,0,30,0,7); ctx.stroke(); }
         if(p.boostTimer > 0) { ctx.shadowBlur = 15; ctx.shadowColor = "yellow"; ctx.strokeStyle = "yellow"; ctx.strokeRect(-22,-22,44,44); }
-        drawFighterBody(ctx,0,0,22,current,selectedFighterSkin(current),localPose);
+        drawFighterBody(ctx,0,0,22,current,(window.roomLoadout?.(0)?.skin??selectedFighterSkin(current)),localPose);
         ctx.restore();
         ctx.save(); ctx.font="bold 14px Arial"; ctx.textAlign="center"; ctx.lineWidth=3; ctx.strokeStyle="#17202a"; ctx.fillStyle="white";
         const label=window.playerNickname || "Player"; if(match.mode!=='gems'){ctx.strokeText(label,localPose.x,localPose.y-78); ctx.fillText(label,localPose.x,localPose.y-78);} ctx.restore();
@@ -1242,6 +1248,10 @@ function tlbsMiniMap(){
         for(const a of new Set([p,...(arena?.actors||[enemy,...trainingTargets])]))if(inPlane(a)&&inViewport(a.x,a.y,115+(a.altitude||0)))tlbsActorHUD(a,a===p);
         drawPin(localPose.x,localPose.y,activePin);
         drawPin(enemy.x, enemy.y, enemyPin);
+        for(const actor of arena?.actors||[]){
+            const pin=window.roomActorPin?.(actor.slot);
+            if(pin&&!actor.out&&inPlane(actor))drawPin(actor.x,actor.y,pin);
+        }
         for(const b of bullets){
             if(b.fxStyle&&inViewport(b.x,b.y,30)){
                 const angle=Number.isFinite(b.vx)?Math.atan2(b.vy,b.vx):b.angle;

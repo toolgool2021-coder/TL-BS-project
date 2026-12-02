@@ -1,4 +1,4 @@
-import {hostGame,updateSharedGame} from './room-match.js?v=20261129-release35';
+import {hostGame,updateSharedGame} from './room-match.js?v=20261202-release36';
 import {nickname,saveNickname,loadProfile} from './profile.js';
 const input=document.querySelector('#nickname'), status=document.querySelector('#profile-status'), dialog=document.querySelector('#profile-dialog');
 window.playerNickname=nickname();
@@ -17,10 +17,17 @@ document.querySelector('#profile-sync').onclick=async()=>{
  try{const p=await loadProfile();if(p.nickname){window.playerNickname=p.nickname;input.value=p.nickname;localStorage.setItem('tlbs.nickname',p.nickname)}status.textContent='UID: '+p.uid}catch(e){status.textContent='Не удалось подключиться к Firebase'}
 };
 
-import {createRoom,joinRoom,leaveRoom,setReady,publishPosition,publishRaceScore} from './online.js?v=20261128-release20';
+import {createRoom,joinRoom,leaveRoom,setReady,publishPosition,publishRaceScore} from './online.js?v=20261202-release36';
 const room=document.querySelector('#room-dialog'), code=document.querySelector('#room-code'), roomStatus=document.querySelector('#room-status'), members=document.querySelector('#room-members');
 let roomSession=null, ready=false, players={}, roomCreator=false;
 window.remotePlayers={};
+const roomFighter=document.getElementById('room-fighter'),roomSkin=document.getElementById('room-skin');
+for(const [id,name] of Object.entries(fighterNames))roomFighter.add(new Option(name,id));
+function syncRoomSkins(){
+ roomSkin.replaceChildren(...fighterSkins.map((skin,i)=>new Option(i===2?signatureSkinNames[roomFighter.value]||skin.name:skin.name,String(i))));
+ roomSkin.value=String(selectedFighterSkin(roomFighter.value));
+}
+roomFighter.onchange=syncRoomSkins;
 const leaders=document.querySelector('#race-leaders');
 function drawLeaders(data) {
  leaders.hidden=!window.roomRace;
@@ -40,7 +47,7 @@ document.querySelector('#room-race').onclick=async()=>{
  window.roomRace=true;window.roomPreview=true;room.close();drawLeaders(players);changeScreen('game');
 };
 document.querySelector('#shared-play').onclick=async()=>{
- try{if(!roomSession)throw Error('Сначала войди в комнату');if(Object.values(players).some(member=>member.matchState))throw Error('В комнате уже есть матч. Нажми «Готов», чтобы присоединиться.');await hostGame(document.querySelector('#shared-mode').value,roomSession.uid,players);}
+ try{if(!roomSession)throw Error('Сначала войди в комнату');if(Object.values(players).some(member=>member.matchState))throw Error('В комнате уже есть матч. Нажми «Готов», чтобы присоединиться.');await hostGame(document.querySelector('#shared-mode').value,roomSession.uid,players,{fighter:roomFighter.value,skin:Number(roomSkin.value)});}
  catch(e){roomStatus.textContent=e.message;}
 };
 window.roomStandings=()=>arena?.actors.slice().sort((a,b)=>b.roomKills-a.roomKills).map(a=>
@@ -58,7 +65,10 @@ async function enter(create){
  roomStatus.textContent='Подключение...';
  try{
   roomSession=await (create?createRoom(window.playerNickname,showMembers,roomConnection):joinRoom(code.value,window.playerNickname,showMembers,roomConnection));
-  code.value=roomSession.code;roomCreator=create;ready=false;showMembers(players);
+  code.value=roomSession.code;roomCreator=create;ready=false;
+  roomFighter.value=current;syncRoomSkins();
+  roomFighter.disabled=roomSkin.disabled=false;
+  document.getElementById('room-loadout').hidden=false;showMembers(players);
   roomStatus.textContent='Комната: '+roomSession.code;
  }catch(e){roomStatus.textContent=e.message;}
  finally{for(const button of buttons)button.disabled=false;}
@@ -66,9 +76,12 @@ async function enter(create){
 document.querySelector('#room-open').onclick=()=>room.showModal();
 document.querySelector('#room-create').onclick=()=>enter(true);
 document.querySelector('#room-join').onclick=()=>enter(false);
-document.querySelector('#room-ready').onclick=async()=>{if(!roomSession)return;try{await setReady(!ready);ready=!ready}catch(e){roomStatus.textContent=e.message}};
+document.querySelector('#room-ready').onclick=async()=>{if(!roomSession)return;try{const next=!ready;
+ await setReady(next,{fighter:roomFighter.value,skin:Number(roomSkin.value)});
+ ready=next;roomFighter.disabled=roomSkin.disabled=ready;
+ document.querySelector('#room-ready').textContent=ready?'Отменить готовность':'Готов к матчу' }catch(e){roomStatus.textContent=e.message}};
 document.querySelector('#room-preview').onclick=()=>{if(!roomSession)return;room.close();window.roomPreview=true;changeScreen('game')};
-async function closeRoom(){window.roomPreview=false;window.remotePlayers={};roomSession=null;roomCreator=false;try{await leaveRoom()}catch(e){roomStatus.textContent=e.message}}
+async function closeRoom(){window.roomPreview=false;window.remotePlayers={};roomSession=null;roomCreator=false;document.getElementById('room-loadout').hidden=true;try{await leaveRoom()}catch(e){roomStatus.textContent=e.message}}
 document.querySelector('#room-leave').onclick=()=>{closeRoom();room.close()};
 room.addEventListener('cancel',()=>closeRoom());
 window.sendRoomPosition=(x,y)=>{if(window.roomPreview)publishPosition(x,y)};

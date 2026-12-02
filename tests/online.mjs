@@ -126,6 +126,13 @@ assert.equal(validFrame(pvpFrame),true);
 assert.equal(validFrame({...pvpFrame,actors:pvpFrame.actors.slice(0,2)}),false);
 assert.ok(window.roomCountdown()>0);
 assert.equal(window.humanRoomSize(),3);
+assert.equal(readLoadout({matchInput:JSON.stringify({loadout:{fighter:'Shelly',skin:2}})}).skin,2);
+assert.equal(readLoadout({matchInput:JSON.stringify({loadout:{fighter:'Shelly',skin:4}})}),null);
+probe=6;probeAt=70;
+updateSharedGame({guest:{matchInput:JSON.stringify({id:'m',x:.2,y:.2,seq:0,stamp:3,probe:6,pin:'💎'})}},'host');
+assert.equal(window.roomLatency(),30);
+assert.equal(window.roomActorPin(1).type,'💎');
+
 bot.slot=1;
 const late={fighter:'Shelly',x:0,y:0,slot:2};
 const inputs={guest:{matchInput:JSON.stringify({id:'m',x:.2,y:.2,seq:1,angle:.5})},

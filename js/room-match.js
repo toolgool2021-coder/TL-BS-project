@@ -1,4 +1,4 @@
-import {writeMatchField} from './online.js?v=20261128-release20';
+import {writeMatchField} from './online.js?v=20261202-release36';
 const spectator=document.querySelector('#guest-game'), surface=document.querySelector('#guest-canvas');
 let host=null, guest=null, latest=null, lastSent=0, command=null;
 let guestSequence=0, hostSequence=0, frameSequence=0;
@@ -9,6 +9,18 @@ let previous=null, receivedAt=0, paintFrame=0;
 const snapshotInterval=65;
 const reconnectGrace=12000;
 let hostingStarted=false, guestAimOrigin=null;
+let guestLatency=null, hostLatency=null, previousAck=null;
+let probe=0, probeAt=-Infinity, pendingPin=null;
+const allowedPins=['👎','💎','🤬','🤡','☠️'];
+const roomPins=new Map();
+window.roomActorPin=slot=>{const pin=roomPins.get(host?.ids?.[slot]);return pin&&performance.now()<pin.until?{type:pin.type,scale:1,timer:60}:null;};
+const samples=new Map(), loadouts=new Map();
+function readLoadout(member){
+ const pick=decode(member?.matchInput)?.loadout;
+ return pick&&Object.hasOwn(BRAWLERS,pick.fighter)&&Number.isInteger(pick.skin)&&pick.skin>=0&&pick.skin<=2?pick:null;
+}
+window.roomLoadout=slot=>loadouts.get(host?.ids?.[slot]);
+window.roomLatency=()=>host?hostLatency:null;
 const guestKeys=new Set(), guestSticks=new Map();
 let prediction=null, lastPaint=0, lastInput=-Infinity, lastMovement='', pendingShot=null, inputTimer=0;
 const inputInterval=50;
@@ -28,18 +40,20 @@ function flushGuestInput(){
  if(!guestActive()||!localActor())return;
  const now=performance.now(), vector=guestMovement();
  const dx=Number(vector.x.toFixed(2)),dy=Number(vector.y.toFixed(2)),key=dx+','+dy;
- if(!pendingShot&&key===lastMovement&&(!(dx||dy)||now-lastInput<150))return;
+ if(pendingShot===null&&!pendingPin&&key===lastMovement&&now-lastInput<(dx||dy?150:1000))return;
  if(now-lastInput<inputInterval){
    if(!inputTimer)inputTimer=setTimeout(()=>{inputTimer=0;flushGuestInput();},inputInterval-(now-lastInput));
    return;
  }
  lastInput=now;lastMovement=key;
  const actor=localActor();
- send('matchInput',{id:guest,stamp:Math.round(now),x:actor.x,y:actor.y,dx,dy,seq:pendingShot===null?guestSequence:++guestSequence,angle:pendingShot});
- pendingShot=null;
+ const stamp=Math.round(now);
+ samples.set(stamp,now);if(samples.size>40)samples.delete(samples.keys().next().value);
+ send('matchInput',{id:guest,stamp,probe:latest.probe,pin:pendingPin,x:actor.x,y:actor.y,dx,dy,seq:pendingShot===null?guestSequence:++guestSequence,angle:pendingShot});
+ pendingShot=null;pendingPin=null;
 }
 function resetGuestInput(){
- guestKeys.clear();guestSticks.clear();pendingShot=null;
+ guestKeys.clear();guestSticks.clear();pendingShot=null;pendingPin=null;
  clearTimeout(inputTimer);inputTimer=0;lastMovement='';lastInput=-Infinity;
  flushGuestInput();
 }
@@ -83,15 +97,23 @@ function validFrame(s){
    && Array.isArray(s.score) && s.score.length===2 && s.score.every(Number.isFinite) && point(s.ball);
 }
 function send(key,data){return writeMatchField(key,data).catch(e=>{document.querySelector('#room-status').textContent=e.message;});}
-export async function hostGame(mode,uid,players){
+export async function hostGame(mode,uid,players,localSelection){
  if(host||!sharedModes.has(mode))return;
  const ready=Object.keys(players).filter(id=>id!==uid&&players[id].ready).slice(0,5);
  if(!ready.length)throw Error('Нужен хотя бы один участник со статусом «Готов»');
  const id=crypto.randomUUID();
  host={id,mode,ids:[uid,...ready],startAt:Date.now()+3000};
- commands.clear();sequences.clear();frameSequence=0;lastSent=0;
+ commands.clear();sequences.clear();loadouts.clear();roomPins.clear();frameSequence=0;lastSent=-Infinity;
+ probe=0;probeAt=-Infinity;hostLatency=null;
+ for(const member of host.ids){
+   const loadout=readLoadout(players[member]);
+   if(loadout)loadouts.set(member,loadout);
+ }
+ const selection=localSelection||loadouts.get(uid);
+ if(selection)loadouts.set(uid,selection);
  try{await writeMatchField('matchState',{...host,waiting:true});}
  catch(error){host=null;throw error;}
+ if(selection)current=selection.fighter;
  document.querySelector('#mode').value=mode;
  host.startAt=Date.now()+3000;
  document.querySelector('#room-dialog').close();changeScreen('game');
@@ -105,6 +127,7 @@ export function updateSharedGame(players,uid){
  if(host?.ids){
    for(const id of Object.keys(players)){
      if(players[id].ready&&!host.ids.includes(id)&&host.ids.length<6&&hostingStarted&&arena&&!match.finished){
+       const loadout=readLoadout(players[id]);if(loadout)loadouts.set(id,loadout);
        host.ids.push(id);addHumanRoomActor();
      }
    }
@@ -112,10 +135,15 @@ export function updateSharedGame(players,uid){
      const next=decode(players[id]?.matchInput);
      if(!players[id])commands.delete(id);
      if(next?.id===host.id&&Number.isFinite(next.x)&&Number.isFinite(next.y)){
+       if(probe&&next.probe===probe&&performance.now()-probeAt<3000){
+         const latency=Math.round(performance.now()-probeAt);
+         hostLatency=hostLatency===null?latency:Math.min(hostLatency,latency);
+       }
        const prev=commands.get(id);
        if(!prev||next.seq>=prev.seq){
          if(prev?.dx!==next.dx||prev?.dy!==next.dy||prev?.seq!==next.seq||prev?.stamp!==next.stamp){
            commands.set(id,{...next,received:performance.now()});
+           if(allowedPins.includes(next.pin))roomPins.set(id,{type:next.pin,until:performance.now()+2400});
          }
        }
      }
@@ -138,10 +166,16 @@ export function updateSharedGame(players,uid){
  if(guest!==source.id){
    document.querySelector('#room-dialog').close();
    if(!spectator.open)spectator.showModal();
-   guestSequence=0;latest=null;stopGuestPaint();
+   guestSequence=0;latest=null;guestLatency=null;previousAck=null;samples.clear();stopGuestPaint();
  }
  if(latest&&Number.isFinite(source.frame)&&source.frame<=latest.frame)return;
  guest=source.id;
+ const ack=source.acks?.[source.ids?.indexOf(uid)-1];
+ if(ack!==previousAck&&samples.has(ack)){
+   previousAck=ack;
+   const latency=performance.now()-samples.get(ack);
+   if(latency>=0&&latency<5000)guestLatency=Math.round(guestLatency===null?latency:guestLatency*.7+latency*.3);
+ }
  previous=latest;latest=source;receivedAt=performance.now();
  if(!paintFrame)paintFrame=requestAnimationFrame(animateGuest);
 }
@@ -172,12 +206,13 @@ window.stepRoomBot=a=>{
 window.shareMatch=(result=null)=>{
  if(!host || !arena || (!result && performance.now()-lastSent<snapshotInterval))return;
  lastSent=performance.now();
+ if(lastSent-probeAt>=2200){probe++;probeAt=lastSent;hostLatency=null;}
  const point=a=>({x:a.x/tlbsWorld.width,y:a.y/tlbsWorld.height});
  const effects=realm?[]:skinFx.filter(f=>canDrawSkinFx(f)&&
    (!f.actor.hiddenTicks||visibleTo(arena.actors[1],f.actor))).slice(-24)
    .map(({kind,fighter,skin,angle,age,x,y})=>({kind,fighter,skin,angle:+angle.toFixed(3),age,x:+(x/tlbsWorld.width).toFixed(4),y:+(y/tlbsWorld.height).toFixed(4)}));
- const actors=arena.actors.map(a=>({...point(a),hp:a.hp,maxHp:a.maxHp,slow:a.slow>0,stun:a.stun>0,out:a.out || (a===p && !visibleTo(arena.actors[1],p) && p.hiddenTicks>0),fighter:a.fighter,team:a.team,kills:a.roomKills||0,facing:a.facing??-Math.PI/2,phase:a.phase||0,walk:a.walk||0,skin:a===p?selectedFighterSkin(current):0}));
- const snapshot={...host,frame:++frameSequence,actors,standings:host.mode==='arms'?window.roomStandings?.():undefined,score:arena.score,ball:point(arena.ball),carrier:arena.carrier?.slot??-1,
+ const actors=arena.actors.map(a=>({...point(a),hp:a.hp,maxHp:a.maxHp,slow:a.slow>0,stun:a.stun>0,out:a.out || (a===p && !visibleTo(arena.actors[1],p) && p.hiddenTicks>0),fighter:a.fighter,team:a.team,kills:a.roomKills||0,facing:a.facing??-Math.PI/2,phase:a.phase||0,walk:a.walk||0,skin:window.roomLoadout(a.slot)?.skin??(a===p?selectedFighterSkin(current):0),pin:a===p&&activePin.timer>0?activePin.type:window.roomActorPin(a.slot)?.type}));
+ const snapshot={...host,probe,acks:host.ids?.slice(1).map(id=>commands.get(id)?.stamp??null),frame:++frameSequence,actors,standings:host.mode==='arms'?window.roomStandings?.():undefined,score:arena.score,ball:point(arena.ball),carrier:arena.carrier?.slot??-1,
    drops:arena.drops.slice(0,24).map(point),
    safes:arena.safes.map(a=>({...point(a),team:a.team,hp:a.hp,maxHp:a.maxHp})),
    zoneRadius:match.mode==='zone'?75:match.mode==='solo'||match.mode==='duo'?safeRadius():0,
@@ -267,6 +302,9 @@ function paintGuest(progress,dt){
      g.fillStyle='#263840';g.fillRect(x-19,y-19,38,4);
      g.fillStyle='#8be49b';g.fillRect(x-19,y-19,38*Math.max(0,Math.min(1,a.hp/a.maxHp)),4);
    }
+   if(!a.out&&allowedPins.includes(a.pin)){
+     g.fillStyle='#fff';g.beginPath();g.arc(x,y-43,13,0,Math.PI*2);g.fill();g.fillText(a.pin,x,y-37);
+   }
    if(a.stun||a.slow){g.fillStyle='#ffe38b';g.fillText(a.stun?'Оглушён':'Замедлен',x,y+30);}
  });
  g.fillStyle='#fee8a1';
@@ -285,6 +323,8 @@ function paintGuest(progress,dt){
    button.style.setProperty('--stick-x',(stick?Math.max(-18,Math.min(18,stick.dx)):0)+'px');
    button.style.setProperty('--stick-y',(stick?Math.max(-18,Math.min(18,stick.dy)):0)+'px');
  }
+ const latencyLabel=document.querySelector('#guest-latency');
+ if(latencyLabel)latencyLabel.textContent=guestLatency===null?'Отклик · …':'Отклик · '+guestLatency+' мс';
  const remaining=s.startAt-Date.now();
  document.querySelector('#guest-score').textContent=s.result || (remaining>0?'Старт через '+Math.ceil(remaining/1000):
    (objectives[s.mode]?.[0]||'Гонка вооружений')+' · '+(mySlot%2?s.score.slice().reverse():s.score).join(' : '));
@@ -340,3 +380,9 @@ if(typeof window.addEventListener==='function'){
 }
 document.querySelector('#guest-leave').onclick=()=>{clearReconnectTimers();declined=guest;spectator.close();guest=null;latest=null;stopGuestPaint();document.querySelector('#room-leave').click();};
 spectator.oncancel=e=>{e.preventDefault();document.querySelector('#guest-leave').click();};
+
+const guestPinSelect=document.querySelector('#guest-pin');
+if(guestPinSelect)guestPinSelect.onchange=()=>{
+ const pin=guestPinSelect.value;guestPinSelect.value='';
+ if(guestActive()&&allowedPins.includes(pin)){pendingPin=pin;flushGuestInput();}
+};

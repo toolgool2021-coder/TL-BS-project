@@ -248,3 +248,7 @@ dialog {max-height:85dvh;overflow:auto}
 .guest-stick span {display:grid;place-items:center;width:54%;aspect-ratio:1;border-radius:50%;background:#182637;color:inherit;transform:translate(var(--stick-x,0),var(--stick-y,0));pointer-events:none}
 #guest-attack {color:#ffb0a7}
 @media(pointer:fine) and (hover:hover){.guest-stick{display:none}}
+#guest-latency,#host-latency {position:absolute;z-index:2;top:10px;right:10px;padding:.3rem .55rem;border-radius:8px;background:#17223aed;color:#fff;font:600 12px system-ui}
+#host-latency {top:auto;bottom:8px;left:50%;right:auto;transform:translateX(-50%)}
+#room-loadout:not([hidden]) {display:flex;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}
+#guest-pin {position:absolute;top:42px;right:10px;z-index:3;color:white;background:#17223a;border-radius:8px;padding:.3rem}

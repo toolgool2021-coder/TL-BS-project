@@ -28,16 +28,16 @@ function initObjective(){
  arena={actors,score:[0,0],age:0,drops:[],hold:0,leader:-1,ball:{},carrier:null,safes:[]};
  arena.walls=tlbsMapWalls;
  const lineup=[current,'Shelly','Colt','Brock','Jessie','Bull'];
- actors.forEach((a,i)=>{a.team=humans&&match.mode==='arms'?i:teams[i];a.slot=i;a.fighter=lineup[i];a.roomKills=0;if(i)a.maxHp=practiceHp[a.fighter];});
+ actors.forEach((a,i)=>{a.team=humans&&match.mode==='arms'?i:teams[i];a.slot=i;a.fighter=window.roomLoadout?.(i)?.fighter||lineup[i];a.roomKills=0;if(i)a.maxHp=BRAWLERS[a.fighter].hp||practiceHp[a.fighter]||7000;});
  resetField();
  if(match.mode==='heist') arena.safes=[0,1].map(team=>({team,safe:true,x:tlbsWorld.width/2,y:team?40:tlbsWorld.height-40,hp:32000,maxHp:32000}));
  trainingTargets=actors.filter(a=>a!==enemy && a.team!==0).concat(arena.safes.filter(a=>a.team===1));
 }
 function addHumanRoomActor(){
  const i=arena.actors.length;
- const fighter=['Colt','Jessie','Brock','Bull'][i-2];
+ const fighter=window.roomLoadout?.(i)?.fighter||['Colt','Jessie','Brock','Bull'][i-2];
  const team=match.mode==='arms'||match.mode==='solo'?i:match.mode==='duo'?[0,1,0,1,2,2][i]:i%2;
- const maxHp=practiceHp[fighter];
+ const maxHp=BRAWLERS[fighter].hp||practiceHp[fighter]||7000;
  const homeX=tlbsWorld.width*(Math.floor(i/2)+1)/4;
  const homeY=i%2?65:tlbsWorld.height-65;
  const actor={slot:i,team,fighter,maxHp,hp:maxHp,out:false,respawn:0,gems:0,roomKills:0,x:homeX,y:homeY,homeX,homeY,spawnShield:90};

@@ -50,7 +50,7 @@ function paintTeamHUD(){
  for(const a of arena.actors.filter(a=>a!==p && !a.out && inPlane(a) && inViewport(a.x,a.y,100))){
    ctx.strokeStyle=a.team===0?'#a0edff':'#ff9292';ctx.lineWidth=2;
    ctx.beginPath();ctx.ellipse(a.x,a.y+12,22,13,0,0,Math.PI*2);ctx.stroke();
-   drawFighterBody(ctx,a.x,a.y-(a.altitude||0),20,a.fighter,0,a);
+   drawFighterBody(ctx,a.x,a.y-(a.altitude||0),20,a.fighter,window.roomLoadout?.(a.slot)?.skin??0,a);
    if(match.mode!=='gems'){ctx.fillStyle='white';ctx.fillText(fighterNames[a.fighter],a.x,a.y+34);}
  }
  if(match.mode==='knockout'){

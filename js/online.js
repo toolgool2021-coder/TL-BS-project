@@ -83,8 +83,8 @@ export async function createRoom(name,onPlayers,onConnection){
  const code=Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>chars[n%chars.length]).join('');
  return joinRoom(code,name,onPlayers,onConnection);
 }
-export async function setReady(ready){
- if(session)await writeRoomPatch(session,{ready:!!ready,updatedAt:session.sdk.serverTimestamp()});
+export async function setReady(ready,loadout){
+ if(session)await writeRoomPatch(session,{ready:!!ready,...(loadout?{matchInput:ready?JSON.stringify({loadout}):null}:{}),updatedAt:session.sdk.serverTimestamp()});
 }
 export function publishPosition(x,y){
  if(!session||!Number.isFinite(x)||!Number.isFinite(y))return;
